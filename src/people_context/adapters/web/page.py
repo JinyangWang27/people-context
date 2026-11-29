@@ -271,6 +271,7 @@ kbd { display: inline-block; min-width: 1.4em; padding: 1px 6px; font: 12px/1.5 
 .graph-edge-other { stroke: var(--graph-other); stroke-dasharray: 10 3 2 3; }
 .graph-edge-mixed { stroke: var(--fg); stroke-width: 3; }
 .graph-edge.graph-hot { stroke-width: 3.5; }
+.graph-edge.graph-hidden { display: none; }
 .graph-node { cursor: pointer; touch-action: none; outline: none; }
 .graph-dot { fill: var(--bg); stroke: var(--fg); stroke-width: 1.5; }
 .graph-center .graph-dot { fill: var(--accent); stroke: var(--accent); }
@@ -2531,6 +2532,9 @@ const GRAPH_GAP = 6;
 
 // The constellation last laid out: its people, with their positions and label boxes.
 let graphView = null;
+// The user is related to nearly everyone, so their lines are hidden unless asked for, or until the
+// pointer or focus is on one end of them. Kept while the page is open, across constellations.
+let graphShowSelfLines = false;
 
 function svgEl(tag, attrs) {
   const node = document.createElementNS(SVG_NS, tag);
@@ -2592,7 +2596,7 @@ function graphLayout(doc) {
     neighbours[a].add(b);
     neighbours[b].add(a);
     const key = Math.min(a, b) + ":" + Math.max(a, b);
-    if (!pairs.has(key)) pairs.set(key, { a, b, edges: [] });
+    if (!pairs.has(key)) pairs.set(key, { a, b, self: doc.nodes[a].is_self || doc.nodes[b].is_self, edges: [] });
     pairs.get(key).edges.push(edge);
   }
   // Everyone starts on a ring by their distance from the centre, at an angle their id decides.
@@ -2805,7 +2809,7 @@ async function showGraph(personId, depth, refocus = false) {
   const labelLayer = svgEl("g", { "aria-hidden": "true" });
   const lines = layout.links.map((link) => {
     const base = "graph-edge graph-edge-" + graphLinkStyle(link);
-    const line = svgEl("line", { class: base });
+    const line = svgEl("line", { class: link.self && !graphShowSelfLines ? base + " graph-hidden" : base });
     const text = svgEl("text", { class: "graph-edge-label", "text-anchor": "middle" });
     text.textContent = link.edges.map((edge) => graphTypeLabel(edge.type)).join(" · ");
     edgeLayer.append(line);
@@ -2839,6 +2843,11 @@ async function showGraph(personId, depth, refocus = false) {
     drawing.setAttribute("width", round(box.width * scale));
     drawing.setAttribute("height", round(box.height * scale));
   }
+  function lineClass(edge, i) {
+    const touches = i !== null && (edge.link.a === i || edge.link.b === i);
+    if (edge.link.self && !graphShowSelfLines && !touches) return edge.base + " graph-hidden";
+    return edge.base + (i === null ? "" : touches ? " graph-hot" : " graph-dim");
+  }
   function highlight(i) {
     hot = i;
     for (const [j, dot] of dots.entries()) {
@@ -2847,7 +2856,7 @@ async function showGraph(personId, depth, refocus = false) {
     }
     for (const edge of lines) {
       const touches = i !== null && (edge.link.a === i || edge.link.b === i);
-      edge.line.setAttribute("class", edge.base + (i === null ? "" : touches ? " graph-hot" : " graph-dim"));
+      edge.line.setAttribute("class", lineClass(edge, i));
       edge.text.setAttribute("class", "graph-edge-label" + (touches ? " graph-shown" : ""));
     }
     paint();
@@ -2929,7 +2938,20 @@ async function showGraph(personId, depth, refocus = false) {
   const reduced = typeof requestAnimationFrame !== "function" || !window.matchMedia
     || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (reduced) while (layout.tick < GRAPH_TICKS) graphStep(layout);
-  const nodesShown = [graphDepthControl(personId, depth)];
+  const controls = graphDepthControl(personId, depth);
+  if (layout.links.some((link) => link.self)) {
+    const selfLabel = el("label", t("graph.self_lines") + " ");
+    const selfLines = el("input");
+    selfLines.type = "checkbox";
+    selfLines.checked = graphShowSelfLines;
+    selfLines.addEventListener("change", () => {
+      graphShowSelfLines = selfLines.checked;
+      highlight(hot);
+    });
+    selfLabel.append(selfLines);
+    controls.append(selfLabel);
+  }
+  const nodesShown = [controls];
   if (doc.truncated) nodesShown.push(el("p", t("graph.truncated"), "notice"));
   nodesShown.push(el("p", t("graph.hint"), "notice"), area, graphList(doc, layout, names, depth));
   show(title, ...nodesShown);

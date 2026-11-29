@@ -88,6 +88,7 @@ _EN: dict[str, str] = {
     "graph.title_for": "Constellation around {name}",
     "graph.depth": "Depth",
     "graph.depth.aria": "How many steps out to draw",
+    "graph.self_lines": "Show my lines",
     "graph.hint": "Hover over or tab to a person to see their relationships. Click or press Enter to centre on "
     "them; drag to move them.",
     "graph.truncated": "This constellation is too large to draw in full, so only the nearest people and "
@@ -370,6 +371,7 @@ _ZH_CN: dict[str, str] = {
     "graph.title_for": "{name} 的关系图",
     "graph.depth": "层数",
     "graph.depth.aria": "向外显示几层关系",
+    "graph.self_lines": "显示与我的连线",
     "graph.hint": "将鼠标移到某人上或用 Tab 键选中，即可查看其关系；点击或按回车键以其为中心；拖动可移动位置。",
     "graph.truncated": "关系图太大，无法完整绘制，只显示了最近的人和关系。减少层数即可看到全部。",
     "graph.empty": "{name} 还没有记录任何关系。要添加关系，请打开其联系人页面，在“人际关系”下使用“添加关系”。",
