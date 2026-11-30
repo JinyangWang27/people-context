@@ -5,6 +5,24 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.1](https://github.com/JinyangWang27/people-context/compare/v1.6.0...v1.6.1) (2026-11-30)
+
+
+### Features
+
+* couple the Claude Code plugin version to the primary release ([#283](https://github.com/JinyangWang27/people-context/issues/283)) ([cc356f5](https://github.com/JinyangWang27/people-context/commit/cc356f56ca9b6ea4d4045494b312acd596cbfb91))
+* merge independently built databases (pctx merge) ([#281](https://github.com/JinyangWang27/people-context/issues/281)) ([3709306](https://github.com/JinyangWang27/people-context/commit/370930680e656b09805390ec625070d81e97eddd))
+
+
+### Bug Fixes
+
+* carry event times stored without a UTC offset through bundles ([#284](https://github.com/JinyangWang27/people-context/issues/284)) ([0469209](https://github.com/JinyangWang27/people-context/commit/0469209e883790dc1eefebec1b96cb9bdad0c65e))
+
+
+### Miscellaneous Chores
+
+* request the 1.6.1 release ([8dc0b50](https://github.com/JinyangWang27/people-context/commit/8dc0b50d0da8f6afde6430e1ca6145b5d5420ee8))
+
 ## [1.6.0](https://github.com/JinyangWang27/people-context/compare/v1.5.0...v1.6.0) (2026-11-30)
 
 
