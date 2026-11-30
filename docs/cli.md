@@ -585,7 +585,8 @@ without writing anything, when `--output` names the database it is reading or on
 1 to 4 steps out (2 by default). Lines are coloured and dashed by relationship category, with a solid line of its own for two people related in
 more than one; hovering or tabbing to a
 person highlights their relationships and names them, clicking or Enter re-centres on them, and the side panel
-opens their page. The same picture is always drawn for the same data, a list of every person and relationship
+opens their page. Your own lines are hidden, since you are related to nearly everyone, until you hover or tab to
+you or the person at their other end; **Show my lines** draws them all. The same picture is always drawn for the same data, a list of every person and relationship
 sits under it for anyone who cannot use the drawing, and a graph over the traversal's 100-person or 300-edge cap
 says it was cut. It carries names and relationship types only, as that tool does.
 

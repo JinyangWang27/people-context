@@ -3971,6 +3971,19 @@ _GRAPH_VIEW = (
     panel: texts(view.all().find((n) => n.tag === "aside")) };
   named("Cy <b>Ng</b>").listeners.blur();
   const blurred = { ana: classOf(named("Ana Duarte")), labels: shownLabels() };
+  const selfLine = () => svg.all().find((n) => n.tag === "line" && /graph-edge-professional/.test(n.attrs.class || ""))
+    .attrs.class;
+  named("Ana Duarte").listeners.focus();
+  const selfLineOnFocus = selfLine();
+  named("Ana Duarte").listeners.blur();
+  const toggle = view.all().find((n) => n.tag === "input" && n.type === "checkbox");
+  const toggleLabel = view.all().find((n) => n.tag === "label" && n.children.includes(toggle)).textContent;
+  toggle.checked = true;
+  toggle.listeners.change();
+  const selfLineShown = selfLine();
+  toggle.checked = false;
+  toggle.listeners.change();
+  const selfLineHiddenAgain = selfLine();
   graphDoc.center_id = "C";
   named("Cy <b>Ng</b>").listeners.click();
   await tick();
@@ -3985,7 +3998,8 @@ _GRAPH_VIEW = (
   const hasViewBox = /^-?[0-9.]+ -?[0-9.]+ [0-9.]+ [0-9.]+$/.test(svg.attrs.viewBox);
   console.log(JSON.stringify({ request, heading, nodes: drawn.length, hasViewBox, namespace: svg.namespace,
     focusable, centre, self, selfName, longLabel, markupLabel,
-    lines, labelsBefore, list, legend, focused, blurred, recentred, state: { page: state.page, args: state.args },
+    lines, labelsBefore, list, legend, focused, blurred, selfLineOnFocus, toggleLabel, selfLineShown,
+    selfLineHiddenAgain, recentred, state: { page: state.page, args: state.args },
     opened }));
 })();
 """
@@ -4004,11 +4018,16 @@ def test_the_constellation_draws_highlights_recentres_and_opens_a_person(db_file
     # Long names are shortened in the drawing only; the title keeps the whole name.
     assert outcome["longLabel"] == "Bartholomew Mon…"
     assert outcome["markupLabel"] == "Cy <b>Ng</b>"
+    # The user's own lines are hidden until one of their ends is hot, or the toggle asks for them.
     assert outcome["lines"] == [
         "graph-edge graph-edge-family",
-        "graph-edge graph-edge-professional",
+        "graph-edge graph-edge-professional graph-hidden",
         "graph-edge graph-edge-social",
     ]
+    assert outcome["selfLineOnFocus"] == "graph-edge graph-edge-professional graph-hot"
+    assert outcome["toggleLabel"].startswith("Show my lines")
+    assert outcome["selfLineShown"] == "graph-edge graph-edge-professional"
+    assert outcome["selfLineHiddenAgain"] == "graph-edge graph-edge-professional graph-hidden"
     assert outcome["labelsBefore"] == []
     assert "Ana Duarte — reports to → Jin Self" in outcome["list"]
     assert "Bartholomew Montgomery-Fitzwilliam — friend of (Climbing) → Ana Duarte" in outcome["list"]
