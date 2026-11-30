@@ -640,7 +640,9 @@ class WithdrawStagedCandidates(_BatchEditor):
         self._staging.mark_status(withdrawn, STAGING_STATUS_REJECTED)
         if self._merge is not None and _is_merge_session(session):
             wanted = set(withdrawn)
-            self._merge.decline([row for row in rows if row.id in wanted and row.status == STAGING_STATUS_PENDING])
+            withdrawn.extend(
+                self._merge.decline([row for row in rows if row.id in wanted and row.status == STAGING_STATUS_PENDING])
+            )
         if session is not None:
             self._settle_receipt(session, rows, withdrawn)
         return self._review.execute(batch_id, budget=self._budget)

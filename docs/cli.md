@@ -49,6 +49,8 @@ browser batch review, and M30.3 browser inline edit.
 | `delete PERSON [--yes]` | Preview and permanently forget a person graph. |
 | `sync push --output DIR` | Write one complete plaintext bootstrap bundle as an owner-only file. |
 | `sync pull --input PATH [--yes]` | Restore one bootstrap bundle into a freshly initialized database only. |
+| `merge export --output DIR` | Write this database as a plaintext merge bundle for another database to import, as an owner-only file. |
+| `merge import --input PATH [--replace]` | Reconcile another database's merge bundle with this one: apply what needs no decision, stage the rest for review. |
 | `sync-log [--limit N] [--entity ID] [--payloads]` | Inspect local replay entries; payloads are opt-in. |
 | `watch [--interval S] [--from-start]` | Follow the local changelog as JSON lines until interrupted. |
 | `reindex` | Rebuild the active-person FTS index. |
@@ -66,7 +68,7 @@ browser batch review, and M30.3 browser inline edit.
 | `import amend BATCH_ID CANDIDATE_ID --patch JSON\|- [--json]` | Correct one staged candidate in place; nothing is committed. |
 | `import reject BATCH_ID CANDIDATE_ID... [--json]` | Withdraw staged candidates so they are listed but never committed. |
 | `import edit BATCH_ID [--no-commit\|--from FILE\|-]` | Edit the batch's review document in `$VISUAL`/`$EDITOR`: a deleted row is withdrawn, a changed candidate amended. |
-| `import commit BATCH_ID --all\|--accept SELECTION... [--json]` | Commit the explicitly accepted candidates of one batch. |
+| `import commit BATCH_ID --all\|--accept SELECTION...\|--accept-strong [--json]` | Commit the explicitly accepted candidates of one batch. `--accept-strong` takes a merge batch's strong identity matches and new records, nothing else. |
 | `sources [--limit N] [--cursor CURSOR] [--json]` | List local import receipts newest-first, one bounded keyset page at a time. |
 | `source show SOURCE_SESSION_ID [--limit N] [--cursor CURSOR] [--json]` | Show one receipt, its aggregate candidate counts, and one bounded page of committed candidate outcomes. |
 | `group create NAME --kind K [--organization ORG_ID] [--sensitivity S] [--json]` | Create a new identified group; an equal name never reuses one. |
@@ -1057,6 +1059,60 @@ own new entries alongside everything it imported, and every device already recor
 on with its original retirement instant rather than a fresh one. Each hop still adds exactly one active identity:
 the destination's own. Bootstrap remains a one-way hand-off to an empty database — it is not a way to re-sync two
 devices that have both been written to.
+
+## Merging databases
+
+Two databases built separately — a work laptop and a personal machine, say — can be merged repeatedly and in
+either direction. Unlike `sync pull`, the target is not empty: the same people already live there under their own
+ids, so a merge is identity reconciliation with review, not a copy.
+
+```bash
+uv run pctx --db ~/personal.db merge export --output ~/transfer
+uv run pctx --db ~/work.db merge import --input ~/transfer
+uv run pctx --db ~/work.db import review 01J...BATCH
+uv run pctx --db ~/work.db import commit 01J...BATCH --accept-strong
+```
+
+`export` writes `DIR/people-context-merge-bundle.json`: every live person, organization, group, affiliation,
+education row, fact, observation, interaction, trait with its evidence, relationship (with the vocabulary it uses),
+reminder and membership, each with its id, a content hash, and — when this database received it through an earlier
+merge — the id it has in the database that first recorded it. Forget markers and person-merge redirects travel
+beside the rows, never any content of what was forgotten. Soft-deleted people and their records, preferences,
+audit history, the changelog and import staging are not exported. The bundle is plaintext personal data at every
+sensitivity, so keep and move it only on encrypted storage or through an encrypted channel.
+
+Every database has a merge identity of its own (a bootstrapped copy gets a new one), and `import` remembers what
+each record of the other database became here. That memory is what makes a second merge cheap: settled people are
+not asked about again, and records already merged are not duplicated.
+
+`import` applies these without review:
+
+- **forgets** — a person or record forgotten on the other side is forgotten here too, including records this
+  database recorded about that person itself, and a later bundle cannot bring it back;
+- **one-sided edits** — a record changed only on the other side since the last merge is updated here;
+- **shared records** — a record with the same id on both sides (a `sync pull` copy keeps its origin's ids) is
+  linked, and a person reached that way gains the other side's names as aliases;
+- **round trips** — a record that came from this database comes back to the record it came from;
+- **organizations** — matched by name, as everywhere else.
+
+Everything else becomes one review batch, reviewed with `import review`, `import amend`, `import reject` and
+`import commit`:
+
+| Row | Accept | Reject |
+|---|---|---|
+| a person seen for the first time | link to `matched_person_id`, or create a new person when it is empty | remember the suggested people as different people |
+| a new record | create it (after its people are settled), or link an identical affiliation, education row or relationship | do not propose it again unless it changes |
+| a record changed on both sides | take the other side's version | keep this side's version |
+| a record gone from the other side | remove it here | keep it and stop proposing the removal |
+| two people the other side merged | merge them here | keep them apart |
+
+Identity suggestions are graded. **Strong**: a shared handle (an email address) with compatible names; pre-filled,
+and `--accept-strong` confirms them all. **Medium**: the same full name; accept it with
+`import amend BATCH ROW --patch '{"matched_person_id": "01J...PERSON"}'`.
+**Weak**: a shared first name. **Conflict**: one handle on several people, a handle with clearly different names, or
+several people with the same name; never pre-filled. A merge never renames anyone: the other side's names become
+aliases. Only one merge batch per source database can be pending; `--replace` withdraws it and stages the new bundle.
+Review merge batches through the CLI or MCP; the browse page shows their rows without edit forms.
 
 ## Vault export
 

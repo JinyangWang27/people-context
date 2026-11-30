@@ -122,6 +122,11 @@ def import_review_lines(rows: list[ImportReviewRow]) -> list[str]:
     """Return one `#n  status  type  detail  id` line per row, resolving names across the whole batch."""
     person_names = {row.id: str(row.candidate["name"]) for row in rows if row.candidate["type"] == "person"}
     group_names = {row.id: str(row.candidate["name"]) for row in rows if row.candidate["type"] == "group"}
+    merge_names = {
+        str(row.candidate["foreign_id"]): str(row.candidate["name"])
+        for row in rows
+        if row.candidate["type"] == "merge_person"
+    }
     lines = []
     for row in rows:
         candidate = row.candidate
@@ -158,14 +163,14 @@ def import_review_lines(rows: list[ImportReviewRow]) -> list[str]:
         elif candidate_type == "group_membership":
             detail = _import_membership(candidate, person_names, group_names)
         elif str(candidate_type).startswith("merge_"):
-            detail = merge_review_detail(candidate)
+            detail = merge_review_detail(candidate, merge_names)
         else:
             detail = _import_interaction(candidate, person_names)
         lines.append(f"#{row.ordinal}  {row.status}  {candidate_type}  {detail}  {row.id}")
     return lines
 
 
-def merge_review_detail(candidate: dict[str, Any]) -> str:
+def merge_review_detail(candidate: dict[str, Any], names: dict[str, str] | None = None) -> str:
     """Describe one merge review row: what arrives, and what it would become here."""
     kind = candidate["type"]
     if kind == "merge_person":
@@ -182,7 +187,8 @@ def merge_review_detail(candidate: dict[str, Any]) -> str:
             (str(row[key]) for key in ("value", "text", "summary", "role", "name", "type") if row.get(key)),
             candidate["foreign_id"],
         )
-        waits = f" (waits on {', '.join(candidate['waits_on'])})" if candidate.get("waits_on") else ""
+        waiting = [(names or {}).get(person, person) for person in candidate.get("waits_on", [])]
+        waits = f" (waits on {', '.join(waiting)})" if waiting else ""
         note = f" [{candidate['note']}]" if candidate.get("note") else ""
         return f"new {candidate['entity_type']}: {summary}{waits}{note}"
     if kind == "merge_conflict":

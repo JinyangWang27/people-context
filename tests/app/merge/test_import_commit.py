@@ -171,6 +171,18 @@ def test_a_withdrawn_person_is_not_proposed_again(pair: Pair) -> None:
     assert _people(pair.a) == ["Hiba"]
 
 
+def test_rejecting_a_person_rejects_their_records_so_the_batch_can_close(pair: Pair) -> None:
+    hiba = _person(pair.b, "Hiba")
+    _fact(pair.b, hiba, "GSOC developer")
+    result = pair.merge(pair.b, pair.a)
+    person = next(row for row in _rows(pair.a, result.batch_id) if row.candidate["type"] == "merge_person")
+
+    pair.a.use_cases.withdraw_staged_candidates.execute(result.batch_id, [person.id])
+
+    assert {row.status for row in _rows(pair.a, result.batch_id)} == {"rejected"}
+    assert pair.merge(pair.b, pair.a).batch_id is None
+
+
 def test_amending_a_match_links_to_the_chosen_person(pair: Pair) -> None:
     local = _person(pair.a, "Xing Lin")
     _person(pair.b, "Xing Lin")

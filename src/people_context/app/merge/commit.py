@@ -175,10 +175,27 @@ class MergeCommitter:
 
     # -- decline (withdrawal) -------------------------------------------
 
-    def decline(self, rows: list[StagedImportRow]) -> None:
-        """Remember what a reviewer withdrew so the next merge does not ask again."""
+    def decline(self, rows: list[StagedImportRow]) -> list[str]:
+        """Remember what a reviewer withdrew so the next merge does not ask again.
+
+        Returns the ids of dependent rows withdrawn along with them.
+        """
         if not rows:
-            return
+            return []
+        declined_people = {row.candidate["foreign_id"] for row in rows if row.candidate["type"] == "merge_person"}
+        if declined_people:
+            # A record about a person who is not coming has nothing to attach to; it goes with them.
+            dependents = [
+                row
+                for row in self._staging.list_batch(rows[0].batch_id)
+                if row.status == STAGING_STATUS_PENDING
+                and row.candidate.get("type") == "merge_record"
+                and declined_people & set(row.candidate.get("waits_on", []))
+            ]
+            self._staging.mark_status([row.id for row in dependents], "rejected")
+            rows = [*rows, *dependents]
+        else:
+            dependents = []
         writer = MergeWriter(self._stores, str(rows[0].candidate["peer"]))
         for row in rows:
             candidate = row.candidate
@@ -203,6 +220,7 @@ class MergeCommitter:
                 key = f"{candidate['absorbed_local_id']}>{candidate['surviving_local_id']}"
                 writer.link("local_merge", key, None, "declined", None)
         writer.flush_links()
+        return [row.id for row in dependents]
 
     # -- amend ----------------------------------------------------------
 
