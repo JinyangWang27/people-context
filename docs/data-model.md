@@ -11,7 +11,10 @@ Existing affiliations and relationships are never automatically converted into g
 
 - Primary entity and record ids are sortable ULID strings.
 - Human names also have normalized columns populated by `normalize_name()` for identity matching.
-- Timestamps are timezone-aware UTC datetimes; validity bounds are calendar dates.
+- Timestamps the system records (`created_at`, `updated_at`, `recorded_at`, `deleted_at`) are timezone-aware UTC
+  datetimes. User-supplied event times (`observations.observed_at`, `interactions.occurred_at`,
+  `reminders.due_at`) keep whatever UTC offset the writer supplied and may have none, as when an agent records a
+  bare date; no reader ever guesses a timezone for one. Validity bounds are calendar dates.
 - Assertive records carry confidence, provenance (`source`, optional `session`, optional `stated_by`), and where
   applicable sensitivity (`public`, `personal`, `sensitive`, `restricted`). `stated_by` is *assertion
   attribution* — who made the claim — not the process that recorded it. A fact or affiliation reaching the

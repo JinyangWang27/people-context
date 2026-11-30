@@ -1,9 +1,12 @@
 """Strict, versioned bootstrap sync-bundle contracts.
 
 These models are the restore contract, not a loose ``dict[str, Any]`` envelope. Every
-model forbids unknown fields, no field carries a silent default, timestamps must be
-timezone-aware and are normalized to UTC, and identifiers must be non-blank. Structural
-validation therefore fails closed before any consumer inspects the document.
+model forbids unknown fields, no field carries a silent default, timestamps the clock wrote
+must be timezone-aware and are normalized to UTC, and identifiers must be non-blank.
+User-supplied event times (``observed_at``, ``occurred_at``, ``due_at``) are normalized to UTC
+when they carry an offset and travel exactly as stored when they do not, because the write
+contract accepts them without one. Structural validation therefore fails closed before any
+consumer inspects the document.
 
 Structural parsing alone cannot prove a document is internally consistent, so
 :func:`validate_bundle_document` adds the document-level cross-field rules. It runs on the
@@ -70,9 +73,29 @@ def _reject_numeric_timestamp(value: Any) -> Any:
     return value
 
 
+def _reject_numeric_event_time(value: Any) -> Any:
+    """Refuse epoch numbers here too; an event time is an ISO-8601 string, with or without an offset."""
+    if isinstance(value, (int, float)):
+        raise ValueError("event time must be an ISO-8601 string")
+    return value
+
+
 def _require_utc(value: datetime) -> datetime:
     if value.tzinfo is None or value.utcoffset() is None:
         raise ValueError("timestamp must be timezone-aware")
+    return value.astimezone(UTC)
+
+
+def _utc_or_floating(value: datetime) -> datetime:
+    """Normalize an event time that carries an offset to UTC; keep one stored without an offset as stored.
+
+    The write contract accepts an event time with no offset, and no reader ever guesses one for it.
+    Inventing UTC here would change what the receiving database holds and how it behaves — the
+    iCalendar export omits a floating due date but would place an invented UTC one, possibly on
+    another day — so the value travels verbatim and both databases treat it alike.
+    """
+    if value.tzinfo is None or value.utcoffset() is None:
+        return value.replace(tzinfo=None)
     return value.astimezone(UTC)
 
 
@@ -87,7 +110,11 @@ Identifier = Annotated[str, AfterValidator(_require_non_blank)]
 BundleOpaqueLabel = Annotated[str, AfterValidator(check_opaque_label)]
 BundleDigest = Annotated[str, AfterValidator(check_hex64)]
 BundleContractRevision = Annotated[str, AfterValidator(check_contract_revision)]
+#: A timestamp the clock wrote. One without an offset would mean a writer bypassed the clock, so it fails closed.
 UtcDatetime = Annotated[datetime, BeforeValidator(_reject_numeric_timestamp), AfterValidator(_require_utc)]
+#: A user-supplied event time (`observed_at`, `occurred_at`, `due_at`). The write contract accepts one
+#: without an offset, so a bundle carries it exactly as stored rather than refusing a legitimate row.
+EventDatetime = Annotated[datetime, BeforeValidator(_reject_numeric_event_time), AfterValidator(_utc_or_floating)]
 StoredInteger = Annotated[int, Field(ge=0, le=SQLITE_MAX_INTEGER)]
 #: One below the storable maximum: restore advances the local clock past the bundle watermark
 #: through ``observe()``, which adds one to a logical counter, and that result must still fit.
@@ -232,7 +259,7 @@ class BundleObservation(StrictBundleModel):
     id: Identifier
     person_id: Identifier
     text: str
-    observed_at: UtcDatetime
+    observed_at: EventDatetime
     sensitivity: Sensitivity
     provenance: BundleProvenance
 
@@ -256,7 +283,7 @@ class BundleInteraction(StrictBundleModel):
 
     id: Identifier
     summary: str
-    occurred_at: UtcDatetime
+    occurred_at: EventDatetime
     channel: str | None
     participant_ids: list[Identifier]
     sensitivity: Sensitivity
@@ -270,7 +297,7 @@ class BundleReminder(StrictBundleModel):
     person_id: Identifier
     text: str
     kind: ReminderKind
-    due_at: UtcDatetime | None
+    due_at: EventDatetime | None
     recurrence: str | None
     status: ReminderStatus
     created_at: UtcDatetime

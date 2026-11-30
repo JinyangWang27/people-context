@@ -214,6 +214,12 @@ project:
   are refused; re-export from a current release to move data. A new field, collection, candidate type, or status
   value all advance the version, because a strict reader cannot fail closed on any of them.
 
+  Clock-written timestamps in a bundle must carry a UTC offset. The three user-supplied event times
+  (`observed_at`, `occurred_at`, `due_at`) are normalized to UTC when they carry one and are carried exactly as
+  stored when they do not, so a database holding a bare-date event time can still push, export, and merge. This
+  widened an accepted value without advancing `version`: a bundle without such a value is unchanged, and an older
+  release refuses one that has it rather than misreading it.
+
 That strictness is the point: a bundle a release does not fully understand fails closed before preview or writes
 rather than restoring partial state. A bundle is restorable by releases that implement its declared version.
 
