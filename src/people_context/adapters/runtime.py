@@ -38,7 +38,7 @@ from people_context.adapters.sqlite.group_store import SqliteGroupStore
 from people_context.adapters.sqlite.hlc import SqliteHybridLogicalClock
 from people_context.adapters.sqlite.import_staging import SqliteImportStagingStore
 from people_context.adapters.sqlite.insights_reader import SqliteRecencyReader
-from people_context.adapters.sqlite.merge_links import SqliteMergeLinkStore
+from people_context.adapters.sqlite.merge_links import SqliteMergeExportReader, SqliteMergeLinkStore
 from people_context.adapters.sqlite.merge_store import SqliteMergeStore
 from people_context.adapters.sqlite.organization_store import SqliteOrganizationStore
 from people_context.adapters.sqlite.preferences_store import SqlitePreferencesStore
@@ -95,6 +95,7 @@ from people_context.app.insights import (
     GetStaleRelationships,
     ListUpcomingDates,
 )
+from people_context.app.merge import ExportMergeBundle
 from people_context.app.people import (
     AddAlias,
     EditPerson,
@@ -189,6 +190,7 @@ class RuntimeUseCases:
     compose_person_brief: ComposePersonBrief
     export_data: ExportData
     export_sync_bundle: ExportSyncBundle
+    export_merge_bundle: ExportMergeBundle
     export_reminder_calendar: ExportReminderCalendar
     export_vcard: ExportVCard
     restore_sync_bundle: RestoreSyncBundle
@@ -412,6 +414,7 @@ def build_runtime(
         ),
         export_data=ExportData(export_reader, runtime_clock),
         export_sync_bundle=ExportSyncBundle(bundle_reader, runtime_clock),
+        export_merge_bundle=ExportMergeBundle(SqliteMergeExportReader(conn), runtime_clock),
         export_reminder_calendar=ExportReminderCalendar(list_reminders),
         export_vcard=ExportVCard(export_reader, CanonicalVCardWriter(), runtime_clock),
         restore_sync_bundle=RestoreSyncBundle(bootstrap_restorer),

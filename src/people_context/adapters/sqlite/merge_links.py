@@ -5,8 +5,9 @@ from __future__ import annotations
 import sqlite3
 from datetime import datetime
 
+from people_context.adapters.sqlite.bundle_reader import SqliteBundleReader
 from people_context.adapters.sqlite.unit_of_work import SqliteUnitOfWork
-from people_context.ports.merge_links import ForgetMarker, MergeLink, MergeRedirect
+from people_context.ports.merge_links import ForgetMarker, MergeLink, MergeRedirect, MergeSource
 
 _LINK_COLUMNS = (
     "peer_dataset_id, entity_type, foreign_id, local_id, decision, rejected_local_id, remote_hash, local_hash"
@@ -192,3 +193,52 @@ def _link(row: sqlite3.Row) -> MergeLink:
         remote_hash=row["remote_hash"],
         local_hash=row["local_hash"],
     )
+
+
+#: Where each merge entity type sits in the portable export snapshot.
+SNAPSHOT_COLLECTIONS: dict[str, str] = {
+    "person": "people",
+    "organization": "organizations",
+    "group": "groups",
+    "affiliation": "affiliations",
+    "education": "education",
+    "fact": "facts",
+    "observation": "observations",
+    "interaction": "interactions",
+    "trait": "traits",
+    "relationship": "relationships",
+    "reminder": "reminders",
+    "group_membership": "group_memberships",
+}
+
+
+class SqliteMergeExportReader:
+    """Read the portable snapshot plus merge bookkeeping in one transaction."""
+
+    def __init__(self, conn: sqlite3.Connection) -> None:
+        self._conn = conn
+        self._bundle = SqliteBundleReader(conn)
+        self._links = SqliteMergeLinkStore(conn)
+
+    def read_merge_source(self) -> MergeSource:
+        with SqliteUnitOfWork(self._conn):
+            source = self._bundle.read_bundle()
+            links = self._links.all_links()
+            markers = self._links.forget_markers()
+            redirects = self._links.redirects()
+            dataset_id = self._links.dataset_id()
+        origins: dict[tuple[str, str], tuple[str, str]] = {}
+        for link in links:
+            if link.decision in ("linked", "created") and link.local_id is not None:
+                # Links are ordered by peer then foreign id, so the first one seen is deterministic.
+                origins.setdefault((link.entity_type, link.local_id), (link.peer_dataset_id, link.foreign_id))
+        return MergeSource(
+            dataset_id=dataset_id,
+            rows={entity: list(getattr(source.snapshot, attr)) for entity, attr in SNAPSHOT_COLLECTIONS.items()},
+            trait_evidence=source.trait_evidence,
+            relationship_types=source.relationship_types,
+            relationship_synonyms=source.relationship_synonyms,
+            origins=origins,
+            forget_markers=markers,
+            redirects=redirects,
+        )

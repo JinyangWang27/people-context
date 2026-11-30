@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Literal, Protocol, runtime_checkable
+from typing import Any, Literal, Protocol, runtime_checkable
 
 LinkDecision = Literal["linked", "created", "distinct", "declined"]
 ForgetScope = Literal["person", "record"]
@@ -70,3 +70,28 @@ class MergeLinkStore(Protocol):
     def add_redirect(self, redirect: MergeRedirect) -> None: ...
 
     def redirects(self) -> list[MergeRedirect]: ...
+
+
+@dataclass(frozen=True)
+class MergeSource:
+    """Everything one merge bundle needs, read from a single database snapshot.
+
+    `rows` maps each merge entity type to its portable rows in the established export shape;
+    `origins` maps (entity_type, local id) to the (peer dataset id, foreign id) it came from.
+    """
+
+    dataset_id: str
+    rows: dict[str, list[dict[str, Any]]]
+    trait_evidence: list[dict[str, Any]]
+    relationship_types: list[dict[str, Any]]
+    relationship_synonyms: list[dict[str, Any]]
+    origins: dict[tuple[str, str], tuple[str, str]]
+    forget_markers: list[ForgetMarker]
+    redirects: list[MergeRedirect]
+
+
+@runtime_checkable
+class MergeExportReader(Protocol):
+    """Read one complete merge source in a single transaction."""
+
+    def read_merge_source(self) -> MergeSource: ...
