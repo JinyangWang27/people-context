@@ -214,6 +214,11 @@ project:
   are refused; re-export from a current release to move data. A new field, collection, candidate type, or status
   value all advance the version, because a strict reader cannot fail closed on any of them.
 
+  Clock-written timestamps in a bundle must carry a UTC offset. The three user-supplied event times
+  (`observed_at`, `occurred_at`, `due_at`) are normalized to UTC when they carry one and are carried exactly as
+  stored when they do not, because the write contract accepts them without one; a database holding a bare-date
+  event time can therefore still push, export, and merge.
+
 That strictness is the point: a bundle a release does not fully understand fails closed before preview or writes
 rather than restoring partial state. A bundle is restorable by releases that implement its declared version.
 
@@ -293,5 +298,6 @@ Migration 015 adds `dataset_identity` (one row: this database's merge identity, 
 `merge_forget_markers`, and `merge_redirects`; no existing row is rewritten. `pctx merge export` writes a new
 `people-context-merge-bundle` document (version 1), read only by `pctx merge import`. Sync bundles advance from
 version 11 to **12** because a still-reviewable merge batch travels as staging rows of five new candidate types
-(`merge_person`, `merge_record`, `merge_conflict`, `merge_removal`, `merge_local_merge`). Version-11 and older
-bundles are refused; export a fresh bundle from the updated source installation.
+(`merge_person`, `merge_record`, `merge_conflict`, `merge_removal`, `merge_local_merge`), and because an event time
+stored without a UTC offset now travels as stored instead of being refused. Version-11 and older bundles are
+refused; export a fresh bundle from the updated source installation.

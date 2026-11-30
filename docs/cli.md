@@ -1081,6 +1081,9 @@ beside the rows, never any content of what was forgotten. Soft-deleted people an
 audit history, the changelog and import staging are not exported. The bundle is plaintext personal data at every
 sensitivity, so keep and move it only on encrypted storage or through an encrypted channel.
 
+An event time stored without a UTC offset — an observation, interaction, or reminder recorded with a bare date —
+travels exactly as stored and arrives the same way; neither side invents a timezone for it.
+
 Every database has a merge identity of its own (a bootstrapped copy gets a new one), and `import` remembers what
 each record of the other database became here. That memory is what makes a second merge cheap: settled people are
 not asked about again, and records already merged are not duplicated.
