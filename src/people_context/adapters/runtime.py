@@ -95,7 +95,7 @@ from people_context.app.insights import (
     GetStaleRelationships,
     ListUpcomingDates,
 )
-from people_context.app.merge import ExportMergeBundle
+from people_context.app.merge import ExportMergeBundle, ImportMergeBundle, MergeCommitter, MergeStores
 from people_context.app.people import (
     AddAlias,
     EditPerson,
@@ -191,6 +191,7 @@ class RuntimeUseCases:
     export_data: ExportData
     export_sync_bundle: ExportSyncBundle
     export_merge_bundle: ExportMergeBundle
+    import_merge_bundle: ImportMergeBundle
     export_reminder_calendar: ExportReminderCalendar
     export_vcard: ExportVCard
     restore_sync_bundle: RestoreSyncBundle
@@ -340,6 +341,22 @@ def build_runtime(
         relationship_vocabulary,
     )
 
+    merge_people = MergePeople(repo, merge_store, runtime_clock, audit, merge_links)
+    forget = Forget(repo, forget_store, runtime_clock, audit, merge_links)
+    merge_stores = MergeStores(
+        links=merge_links,
+        reader=SqliteMergeExportReader(conn),
+        people=repo,
+        records=records,
+        organizations=organizations,
+        groups=groups,
+        relationships=relationship_store,
+        vocabulary=relationship_vocabulary,
+        evidence=trait_evidence,
+        audit=audit,
+        clock=runtime_clock,
+    )
+    merge_committer = MergeCommitter(merge_stores, import_staging, import_sources, merge_people, forget)
     use_cases = RuntimeUseCases(
         resolve_person=resolve_person,
         quick_capture=quick_capture,
@@ -401,9 +418,9 @@ def build_runtime(
         set_communication_philosophy=SetCommunicationPhilosophy(preferences, audit, runtime_clock),
         get_communication_guidance=get_communication_guidance,
         list_reminders=list_reminders,
-        merge_people=MergePeople(repo, merge_store, runtime_clock, audit, merge_links),
+        merge_people=merge_people,
         preview_forget=PreviewForget(repo, forget_store),
-        forget=Forget(repo, forget_store, runtime_clock, audit, merge_links),
+        forget=forget,
         compose_person_brief=ComposePersonBrief(
             get_person_context,
             get_communication_guidance,
@@ -415,6 +432,7 @@ def build_runtime(
         export_data=ExportData(export_reader, runtime_clock),
         export_sync_bundle=ExportSyncBundle(bundle_reader, runtime_clock),
         export_merge_bundle=ExportMergeBundle(SqliteMergeExportReader(conn), runtime_clock),
+        import_merge_bundle=ImportMergeBundle(merge_stores, import_staging, import_sources, forget),
         export_reminder_calendar=ExportReminderCalendar(list_reminders),
         export_vcard=ExportVCard(export_reader, CanonicalVCardWriter(), runtime_clock),
         restore_sync_bundle=RestoreSyncBundle(bootstrap_restorer),
@@ -431,10 +449,10 @@ def build_runtime(
         review_import=review_import,
         preflight_import_batch=PreflightImportBatch(import_staging),
         amend_staged_candidate=AmendStagedCandidate(
-            import_staging, review_import, repo, import_sources, audit, runtime_clock
+            import_staging, review_import, repo, import_sources, audit, runtime_clock, merge=merge_committer
         ),
         withdraw_staged_candidates=WithdrawStagedCandidates(
-            import_staging, review_import, repo, import_sources, audit, runtime_clock
+            import_staging, review_import, repo, import_sources, audit, runtime_clock, merge=merge_committer
         ),
         apply_review_edits=ApplyReviewEdits(import_staging, review_import, repo, import_sources, audit, runtime_clock),
         commit_import=CommitImport(
@@ -455,6 +473,7 @@ def build_runtime(
             add_group_membership,
             records,
             record_education,
+            merge=merge_committer,
         ),
         stage_candidates=StageCandidates(candidate_stager),
         list_import_sources=ListImportSources(import_sources),

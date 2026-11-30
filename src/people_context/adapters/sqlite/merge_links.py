@@ -111,6 +111,17 @@ class SqliteMergeLinkStore:
                 ).rowcount
         return deleted
 
+    def pending_merge_batch(self, peer_dataset_id: str) -> tuple[str, str] | None:
+        """Return (session id, batch id) of a merge batch from this peer that still has pending rows."""
+        row = self._conn.execute(
+            """SELECT s.id AS session_id, s.batch_id AS batch_id FROM import_source_sessions s
+               WHERE s.source_kind = 'merge_bundle' AND s.external_source_id = ?
+                 AND EXISTS (SELECT 1 FROM import_staging st WHERE st.batch_id = s.batch_id AND st.status = 'pending')
+               ORDER BY s.created_at DESC, s.id DESC LIMIT 1""",
+            (peer_dataset_id,),
+        ).fetchone()
+        return (row["session_id"], row["batch_id"]) if row is not None else None
+
     def add_forget_marker(self, marker: ForgetMarker) -> None:
         with SqliteUnitOfWork(self._conn):
             self._conn.execute(

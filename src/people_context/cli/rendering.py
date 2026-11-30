@@ -5,6 +5,7 @@ from __future__ import annotations
 import shlex
 from collections import Counter
 from pathlib import Path
+from typing import Any
 
 from people_context.app.context import PersonContextResult
 from people_context.app.imports import ImportReviewRow, MatchDisposition
@@ -156,10 +157,42 @@ def import_review_lines(rows: list[ImportReviewRow]) -> list[str]:
             detail = _import_group(candidate)
         elif candidate_type == "group_membership":
             detail = _import_membership(candidate, person_names, group_names)
+        elif str(candidate_type).startswith("merge_"):
+            detail = merge_review_detail(candidate)
         else:
             detail = _import_interaction(candidate, person_names)
         lines.append(f"#{row.ordinal}  {row.status}  {candidate_type}  {detail}  {row.id}")
     return lines
+
+
+def merge_review_detail(candidate: dict[str, Any]) -> str:
+    """Describe one merge review row: what arrives, and what it would become here."""
+    kind = candidate["type"]
+    if kind == "merge_person":
+        matched = candidate.get("matched_person_id")
+        options = "; ".join(
+            f"{s['tier']}: {s.get('name') or s['local_id']} ({s['local_id']}, {', '.join(s['reasons'])})"
+            for s in candidate.get("suggestions", [])
+        )
+        action = f"link to {matched}" if matched else "create new person"
+        return f"{candidate['name']} → {action}" + (f" — suggestions: {options}" if options else "")
+    if kind == "merge_record":
+        row = candidate["row"]
+        summary = next(
+            (str(row[key]) for key in ("value", "text", "summary", "role", "name", "type") if row.get(key)),
+            candidate["foreign_id"],
+        )
+        waits = f" (waits on {', '.join(candidate['waits_on'])})" if candidate.get("waits_on") else ""
+        note = f" [{candidate['note']}]" if candidate.get("note") else ""
+        return f"new {candidate['entity_type']}: {summary}{waits}{note}"
+    if kind == "merge_conflict":
+        return f"both sides changed {candidate['entity_type']} {candidate['local_id']}; accept to take theirs"
+    if kind == "merge_removal":
+        return f"gone from the other database: {candidate['entity_type']} {candidate['local_id']}; accept to remove"
+    return (
+        f"the other database merged these: {candidate['absorbed_local_id']} into "
+        f"{candidate['surviving_local_id']}; accept to merge here"
+    )
 
 
 #: Enough participants to tell two proposed interactions apart without wrapping the line.

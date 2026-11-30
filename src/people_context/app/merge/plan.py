@@ -10,13 +10,14 @@ named differently on each side.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from people_context.domain.merge_bundle import (
     MERGE_ENTITY_TYPES,
     REFERENCE_FIELDS,
+    ROW_MODELS,
     MergeBundleDocument,
     MergeForgetMarker,
     MergeRow,
@@ -24,7 +25,7 @@ from people_context.domain.merge_bundle import (
 )
 from people_context.domain.merge_identity import IdentitySuggestion, PersonFacts, person_facts, suggest_identities
 from people_context.domain.shared import normalize_name
-from people_context.ports.merge_links import MergeLink
+from people_context.ports.merge_links import ForgetMarker, MergeLink, MergeSource
 
 RecordAction = Literal["new", "skip", "auto_update", "conflict", "dropped"]
 LinkReason = Literal["linked", "echo", "origin", "shared_id", "name", "declined"]
@@ -195,6 +196,8 @@ def _plan_row(
         assert link is not None
         if link.remote_hash == row.hash:
             return PlannedRecord(row, "skip", link_reason="declined")
+        if entity_type == "person":
+            return None
         return PlannedRecord(row, "new", waits_on=waits_on, declined=True, note="changed since you declined it")
     if local_id is None and reason is not None:
         # Known here once, gone now: this database removed it, and a merge never resurrects it.
@@ -288,6 +291,13 @@ def _redirects(
         if absorbed is None or absorbed.decision not in ("linked", "created"):
             continue
         relinks.append((redirect.absorbed_id, redirect.surviving_id))
+        declined_key = (
+            document.dataset_id,
+            "local_merge",
+            f"{absorbed.local_id}>{surviving.local_id if surviving is not None else ''}",
+        )
+        if declined_key in decided:
+            continue
         if (
             surviving is not None
             and surviving.decision in ("linked", "created")
@@ -297,3 +307,32 @@ def _redirects(
         ):
             merges.append(PlannedLocalMerge(absorbed.local_id, surviving.local_id))
     return relinks, merges
+
+
+def portable(entity_type: str, row: Mapping[str, Any]) -> dict[str, Any]:
+    """Return a stored row in exactly the normalized shape a bundle row has, so hashes compare."""
+    return ROW_MODELS[entity_type].model_validate(dict(row)).model_dump(mode="json")
+
+
+def local_state(source: MergeSource, markers: Sequence[ForgetMarker] = ()) -> LocalState:
+    """Summarize this database for planning: live ids, content hashes, identity evidence."""
+    deleted = {row["id"] for row in source.rows["person"] if row.get("deleted_at") is not None}
+    ids: dict[str, frozenset[str]] = {}
+    hashes: dict[tuple[str, str], str] = {}
+    for entity_type, rows in source.rows.items():
+        live = [row for row in rows if not (entity_type == "person" and row["id"] in deleted)]
+        ids[entity_type] = frozenset(row["id"] for row in live)
+        hashes.update(((entity_type, row["id"]), content_hash(entity_type, portable(entity_type, row))) for row in live)
+    people = [person_facts(row) for row in source.rows["person"] if row["id"] not in deleted]
+    return LocalState(
+        dataset_id=source.dataset_id,
+        ids_by_type=ids,
+        hashes=hashes,
+        people=people,
+        org_ids_by_name={normalize_name(row["name"]): row["id"] for row in source.rows["organization"]},
+        interaction_keys={
+            (frozenset(row["participant_ids"]), str(row["occurred_at"])[:10]): row["id"]
+            for row in source.rows["interaction"]
+        },
+        forgotten=frozenset((m.origin_dataset_id, m.entity_type, m.entity_id) for m in markers),
+    )

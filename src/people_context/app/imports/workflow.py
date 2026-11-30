@@ -501,6 +501,7 @@ class _BatchEditor:
         audit: AuditLog | None = None,
         clock: Clock | None = None,
         budget: ImportBudget = CLI_IMPORT_BUDGET,
+        merge: Any = None,
     ) -> None:
         self._staging = staging
         self._review = review
@@ -509,6 +510,8 @@ class _BatchEditor:
         self._audit = audit
         self._clock = clock
         self._budget = budget
+        # A merge batch's rows are decided by the merge committer, not by the candidate rules.
+        self._merge = merge
         # The source store's boundary reserves the write lock, for exactly the reason this needs
         # one: it reads state and then acts on what it read.
         self._uow = unit_of_work_for(sources, staging, audit)
@@ -588,6 +591,15 @@ class AmendStagedCandidate(_BatchEditor):
         expected_batch_digest: str | None = None,
     ) -> ImportReviewResult:
         rows, session = self._load(batch_id)
+        if self._merge is not None and _is_merge_session(session):
+            require_unchanged_batch(rows, expected_batch_digest)
+            target = next((row for row in rows if row.id == candidate_id), None)
+            if target is None:
+                raise ImportPipelineError(
+                    "candidate_not_in_batch", "candidate does not belong to batch", candidate_ids=[candidate_id]
+                )
+            self._staging.update_candidate(candidate_id, self._merge.amend(target, patch))
+            return self._review.execute(batch_id, budget=self._budget)
         validated = self._validate(rows, BatchEdit(amendments={candidate_id: patch}), session, expected_batch_digest)
         for amended_id, candidate in validated.amended.items():
             self._staging.update_candidate(amended_id, candidate)
@@ -626,6 +638,9 @@ class WithdrawStagedCandidates(_BatchEditor):
         rows, session = self._load(batch_id)
         self._validate(rows, BatchEdit(amendments={}, withdrawals=tuple(withdrawn)), session, expected_batch_digest)
         self._staging.mark_status(withdrawn, STAGING_STATUS_REJECTED)
+        if self._merge is not None and _is_merge_session(session):
+            wanted = set(withdrawn)
+            self._merge.decline([row for row in rows if row.id in wanted and row.status == STAGING_STATUS_PENDING])
         if session is not None:
             self._settle_receipt(session, rows, withdrawn)
         return self._review.execute(batch_id, budget=self._budget)
@@ -701,7 +716,9 @@ class CommitImport:
         add_group_membership: AddGroupMembership | None = None,
         records: RecordReader | None = None,
         record_education: RecordEducation | None = None,
+        merge: Any = None,
     ) -> None:
+        self._merge = merge
         self._people = people
         self._staging = staging
         self._remember_person = remember_person
@@ -764,6 +781,8 @@ class CommitImport:
                 candidate_ids=withdrawn_ids,
             )
         session = self._sources.session_for_batch(batch_id) if self._tracking and self._sources else None
+        if self._merge is not None and session is not None and _is_merge_session(session):
+            return self._merge.commit(batch_id, rows, accepted, session)
         stored_mappings = (
             {mapping.candidate_id: mapping for mapping in self._sources.mappings_for_batch(batch_id)}
             if session is not None and self._sources is not None
@@ -1360,6 +1379,11 @@ def _mapped_person_id(mapping: CandidateMappingRow | None) -> str | None:
     if mapping is None or mapping.disposition != DISPOSITION_ENTITY or mapping.entity_type != "person":
         return None
     return mapping.entity_id
+
+
+def _is_merge_session(session: SourceSessionRow | None) -> bool:
+    """Whether a batch was staged by `pctx merge import`, whose rows the merge committer decides."""
+    return session is not None and session.source_kind == "merge_bundle"
 
 
 def _committable(row: StagedImportRow, accepted: set[str], candidate_type: str) -> bool:

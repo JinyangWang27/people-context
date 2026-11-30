@@ -733,6 +733,11 @@ def build_parser() -> argparse.ArgumentParser:
     selection = import_commit.add_mutually_exclusive_group(required=True)
     selection.add_argument("--all", action="store_true", help="Accept every candidate in the batch.")
     selection.add_argument(
+        "--accept-strong",
+        action="store_true",
+        help="Merge batches: accept every strong identity match and every new record, nothing else.",
+    )
+    selection.add_argument(
         "--accept",
         action="extend",
         nargs="+",
