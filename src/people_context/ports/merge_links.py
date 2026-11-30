@@ -22,6 +22,7 @@ class MergeLink:
     rejected_local_id: str | None = None
     remote_hash: str | None = None
     local_hash: str | None = None
+    is_origin: bool = False
 
 
 @dataclass(frozen=True)

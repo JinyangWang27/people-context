@@ -9,11 +9,14 @@ from pathlib import Path
 import pytest
 
 from people_context.adapters.runtime import ApplicationRuntime, build_runtime
+from people_context.app.groups.commands import AddGroupMembershipInput, CreateGroupInput
 from people_context.app.imports.models import ImportPipelineError
 from people_context.app.people import RememberPersonInput
 from people_context.app.people.remember import AliasInput
 from people_context.app.records.corrections import CorrectRecordInput
 from people_context.app.records.facts import RecordFactInput
+from people_context.app.records.observations import RecordObservationInput
+from people_context.app.records.traits import RecordTraitInput
 from people_context.app.relationships import SetRelationshipInput
 from people_context.domain.merge_bundle import render_merge_bundle_json
 
@@ -256,3 +259,119 @@ def test_inverse_relationships_converge_on_one_edge(pair: Pair) -> None:
     _commit_all(pair.a, pair.merge(pair.b, pair.a).batch_id)
 
     assert pair.a.conn.execute("SELECT COUNT(*) FROM relationships").fetchone()[0] == 1
+
+
+def test_a_three_database_chain_names_the_true_origin(tmp_path: Path) -> None:
+    runtimes = {name: build_runtime(tmp_path / f"{name}.db") for name in "abc"}
+    try:
+        a, b, c = runtimes["a"], runtimes["b"], runtimes["c"]
+        # A's id sorts before B's, so "first peer link" would name A rather than the true origin B.
+        for runtime, dataset in (
+            (a, "0000000000000000000000000A"),
+            (b, "0000000000000000000000000B"),
+            (c, "0000000000000000000000000C"),
+        ):
+            runtime.conn.execute("UPDATE dataset_identity SET id = ?", (dataset,))
+            runtime.conn.commit()
+        hiba = _person(b, "Hiba")
+        _fact(b, hiba, "GSOC developer")
+        _commit_all(a, Pair(a, b).merge(b, a).batch_id)
+        _commit_all(c, Pair(c, a).merge(a, c).batch_id)
+
+        back = Pair(b, c).merge(c, b)
+
+        assert back.batch_id is None
+        assert _people(b) == ["Hiba"] and _facts(b) == ["GSOC developer"]
+    finally:
+        for runtime in runtimes.values():
+            runtime.close()
+
+
+def test_a_pending_local_merge_survives_a_replace_and_is_settled_once(pair: Pair) -> None:
+    first, second = _person(pair.b, "Yevheniia Kryklyvets"), _person(pair.b, "Yev K")
+    _commit_all(pair.a, pair.merge(pair.b, pair.a).batch_id)
+    pair.b.use_cases.merge_people.execute(first, second)
+
+    staged = pair.merge(pair.b, pair.a)
+    assert staged.staged["local_merges"] == 1
+    replaced = pair.merge(pair.b, pair.a, replace=True)
+    assert replaced.staged["local_merges"] == 1
+
+    _commit_all(pair.a, replaced.batch_id)
+    assert len(_people(pair.a)) == 1
+    assert pair.merge(pair.b, pair.a).batch_id is None
+
+
+def test_a_partially_committed_merge_batch_survives_sync_push_and_pull(pair: Pair, tmp_path: Path) -> None:
+    from people_context.cli import main
+
+    hiba = _person(pair.b, "Hiba")
+    _fact(pair.b, hiba, "GSOC developer")
+    result = pair.merge(pair.b, pair.a)
+    person = next(row for row in _rows(pair.a, result.batch_id) if row.candidate["type"] == "merge_person")
+    pair.a.use_cases.commit_import.execute(result.batch_id, [person.id])
+    path = pair.a.path
+    pair.a.close()
+
+    assert main(["--db", str(path), "sync", "push", "--output", str(tmp_path / "out")]) == 0
+    assert main(["--db", str(tmp_path / "fresh.db"), "sync", "pull", "--input", str(tmp_path / "out"), "--yes"]) == 0
+    pair.a = build_runtime(path)
+
+
+def test_forgetting_a_merged_person_erases_their_merge_review_rows(pair: Pair) -> None:
+    hiba = _person(pair.b, "Hiba")
+    _fact(pair.b, hiba, "GSOC developer")
+    result = pair.merge(pair.b, pair.a)
+    person = next(row for row in _rows(pair.a, result.batch_id) if row.candidate["type"] == "merge_person")
+    pair.a.use_cases.commit_import.execute(result.batch_id, [person.id])
+    local = pair.a.repo.list_people()[0].id
+
+    pair.a.use_cases.forget.execute(local, "person")
+
+    remaining = pair.a.conn.execute("SELECT candidate_json FROM import_staging").fetchall()
+    assert not any("Hiba" in row[0] or "GSOC developer" in row[0] for row in remaining)
+
+
+def test_merged_trait_citations_are_journalled(pair: Pair) -> None:
+    hiba = _person(pair.b, "Hiba")
+    observation = pair.b.use_cases.record_observation.execute(
+        RecordObservationInput(person_id=hiba, text="Asked for a DB dump")
+    ).id
+    pair.b.use_cases.record_trait.execute(
+        RecordTraitInput(
+            person_id=hiba,
+            category="preference",
+            value="local development",
+            evidence_note="asked for dumps",
+            evidence_ids=[observation],
+        )
+    )
+
+    _commit_all(pair.a, pair.merge(pair.b, pair.a).batch_id)
+
+    peer = pair.b.merge_links.dataset_id()
+    journalled = pair.a.conn.execute(
+        "SELECT COUNT(*) FROM audit_log WHERE entity_type = 'trait_evidence' AND source = ?", (f"merge:{peer}",)
+    ).fetchone()[0]
+    assert journalled == 1
+    assert pair.a.conn.execute("SELECT COUNT(*) FROM trait_evidence").fetchone()[0] == 1
+
+
+def test_a_remote_group_rename_and_membership_change_update_in_place(pair: Pair) -> None:
+    hiba = _person(pair.b, "Hiba")
+    group = pair.b.use_cases.create_group.execute(CreateGroupInput(name="GSOC Stream 2", kind="team"))
+    pair.b.use_cases.add_group_membership.execute(AddGroupMembershipInput(person_id=hiba, group_id=group.id))
+    _commit_all(pair.a, pair.merge(pair.b, pair.a).batch_id)
+
+    pair.b.conn.execute("UPDATE identified_groups SET name = 'GSOC Stream Two' WHERE id = ?", (group.id,))
+    pair.b.conn.execute("UPDATE group_memberships SET role = 'leader'")
+    pair.b.conn.commit()
+    result = pair.merge(pair.b, pair.a)
+
+    assert result.batch_id is None and result.applied["updated"] == 2
+    assert _rows_of(pair.a, "SELECT name FROM identified_groups") == ["GSOC Stream Two"]
+    assert _rows_of(pair.a, "SELECT role FROM group_memberships") == ["leader"]
+
+
+def _rows_of(runtime: ApplicationRuntime, sql: str) -> list[str]:
+    return [str(row[0]) for row in runtime.conn.execute(sql).fetchall()]

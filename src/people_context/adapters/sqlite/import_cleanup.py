@@ -134,6 +134,7 @@ class ImportProvenanceCleaner:
             *mapping_candidate_ids,
             *self._matched_person_staging_ids(person_id),
             *self._durable_evidence_staging_ids(entity_targets),
+            *self._merge_rows_naming(entity_targets, person_id),
         }
         staging_ids = self._dependent_closure(seeds)
         sources = {row["source_session_id"] for row in mapping_rows}
@@ -221,6 +222,35 @@ class ImportProvenanceCleaner:
                     matched.add(row["id"])
         return matched
 
+    def _merge_rows_naming(self, entity_targets: Sequence[tuple[str, str]], person_id: str | None) -> set[str]:
+        """Return merge review rows that name an erased local record, so its wording goes with it.
+
+        A merge row names local records directly: the person a match was suggested as (with that
+        person's name), the record a conflict or removal is about, the two people of a proposed
+        local merge. None of those are batch-local references, so the closure would not find them.
+        """
+        erased = {entity_id for _, entity_id in entity_targets}
+        if person_id is not None:
+            erased.add(person_id)
+        matched: set[str] = set()
+        for entity_id in sorted(erased):
+            for row in self._staging_rows_mentioning(entity_id):
+                candidate = json.loads(row["candidate_json"])
+                if not str(candidate.get("type", "")).startswith("merge_"):
+                    continue
+                named = {
+                    candidate.get(field)
+                    for field in ("local_id", "absorbed_local_id", "surviving_local_id", "matched_person_id")
+                }
+                named.update(
+                    suggestion.get("local_id")
+                    for suggestion in candidate.get("suggestions", [])
+                    if isinstance(suggestion, dict)
+                )
+                if entity_id in named:
+                    matched.add(row["id"])
+        return matched
+
     def _staging_rows_mentioning(self, value: str) -> list[sqlite3.Row]:
         """Narrow the scan to rows whose stored JSON could contain one id, then decide exactly.
 
@@ -246,13 +276,20 @@ class ImportProvenanceCleaner:
             return set()
         removed = set(seeds)
         rows = self._rows_of_batches(self._batches_of(removed))
+        # A merge record names the person it waits on by that person's id in the other database.
+        merge_people = {
+            str(candidate["foreign_id"]): row_id
+            for row_id, candidate in rows.items()
+            if candidate.get("type") == "merge_person"
+        }
         changed = True
         while changed:
             changed = False
             for row_id, candidate in rows.items():
                 if row_id in removed:
                     continue
-                if _references(candidate) & removed:
+                waits_on = {merge_people.get(str(person)) for person in _as_ids(candidate.get("waits_on"))}
+                if (_references(candidate) | (waits_on - {None})) & removed:
                     removed.add(row_id)
                     changed = True
         return removed

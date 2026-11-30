@@ -10,7 +10,8 @@ from people_context.adapters.sqlite.unit_of_work import SqliteUnitOfWork
 from people_context.ports.merge_links import ForgetMarker, MergeLink, MergeRedirect, MergeSource
 
 _LINK_COLUMNS = (
-    "peer_dataset_id, entity_type, foreign_id, local_id, decision, rejected_local_id, remote_hash, local_hash"
+    "peer_dataset_id, entity_type, foreign_id, local_id, decision, rejected_local_id, remote_hash, local_hash, "
+    "is_origin"
 )
 
 
@@ -66,7 +67,7 @@ class SqliteMergeLinkStore:
                     (link.peer_dataset_id, link.entity_type, link.foreign_id),
                 )
             self._conn.execute(
-                f"INSERT OR REPLACE INTO merge_links ({_LINK_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",  # noqa: S608
+                f"INSERT OR REPLACE INTO merge_links ({_LINK_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",  # noqa: S608
                 (
                     link.peer_dataset_id,
                     link.entity_type,
@@ -76,6 +77,7 @@ class SqliteMergeLinkStore:
                     link.rejected_local_id or "",
                     link.remote_hash,
                     link.local_hash,
+                    int(link.is_origin),
                 ),
             )
 
@@ -203,6 +205,7 @@ def _link(row: sqlite3.Row) -> MergeLink:
         rejected_local_id=row["rejected_local_id"] or None,
         remote_hash=row["remote_hash"],
         local_hash=row["local_hash"],
+        is_origin=bool(row["is_origin"]),
     )
 
 
@@ -240,8 +243,9 @@ class SqliteMergeExportReader:
             dataset_id = self._links.dataset_id()
         origins: dict[tuple[str, str], tuple[str, str]] = {}
         for link in links:
-            if link.decision in ("linked", "created") and link.local_id is not None:
-                # Links are ordered by peer then foreign id, so the first one seen is deterministic.
+            # Only a link to the database that first recorded the row names its origin. A row this
+            # database authored has none, even when a peer echoed it back and it is linked here.
+            if link.is_origin and link.decision in ("linked", "created") and link.local_id is not None:
                 origins.setdefault((link.entity_type, link.local_id), (link.peer_dataset_id, link.foreign_id))
         return MergeSource(
             dataset_id=dataset_id,

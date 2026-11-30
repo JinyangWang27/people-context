@@ -7,13 +7,13 @@ from typing import Any
 
 from people_context.app._mutation import audit_mutation, snapshot
 from people_context.app.imports.models import CommitImportResult, ImportPipelineError
-from people_context.app.imports.sources import source_session_snapshot
+from people_context.app.imports.sources import candidate_mapping_snapshot, source_session_snapshot
 from people_context.app.merge.writer import MergeStores, MergeWriter, VocabularyConflictError
 from people_context.domain.import_provenance import STAGING_STATUS_PENDING
 from people_context.domain.merge_bundle import MERGE_ENTITY_TYPES
 from people_context.ports.evidence import TraitEvidenceLink
 from people_context.ports.imports import ImportStagingStore, StagedImportRow
-from people_context.ports.sources import ImportSourceStore, SourceSessionRow
+from people_context.ports.sources import DISPOSITION_ENTITY, CandidateMappingRow, ImportSourceStore, SourceSessionRow
 
 #: The only fields a reviewer may change on a merge row, per type.
 _AMENDABLE = {"merge_person": {"matched_person_id"}, "merge_record": {"group_id"}}
@@ -53,15 +53,24 @@ class MergeCommitter:
         committed: list[str] = []
         unresolved: list[str] = []
 
+        def done(row: StagedImportRow, entity_type: str, entity_id: str) -> None:
+            # The outcome mapping is what restore, provenance, and forget cleanup all read.
+            self._map(session, batch_id, row.id, entity_type, entity_id, writer.transaction_id)
+            committed.append(row.id)
+
         for row in _of_type(open_rows, "merge_person"):
-            (committed if self._commit_person(row, writer) else unresolved).append(row.id)
+            person_id = self._commit_person(row, writer)
+            if person_id is None:
+                unresolved.append(row.id)
+            else:
+                done(row, "person", person_id)
         for row in _of_type(open_rows, "merge_local_merge"):
             candidate = row.candidate
             if self._active(candidate["absorbed_local_id"]) and self._active(candidate["surviving_local_id"]):
                 self._merge_people.execute(
                     candidate["surviving_local_id"], candidate["absorbed_local_id"], source=writer.source
                 )
-                committed.append(row.id)
+                done(row, "person", candidate["surviving_local_id"])
             else:
                 unresolved.append(row.id)
         records = _of_type(open_rows, "merge_record")
@@ -72,14 +81,18 @@ class MergeCommitter:
                 if local_id is None:
                     unresolved.append(row.id)
                     continue
-                committed.append(row.id)
+                done(row, entity_type, local_id)
                 if entity_type == "trait" and row.candidate.get("evidence"):
                     evidence.append((local_id, row.candidate["evidence"]))
         for row in _of_type(open_rows, "merge_conflict"):
-            (committed if self._take_remote(row, writer) else unresolved).append(row.id)
+            if self._take_remote(row, writer):
+                done(row, row.candidate["entity_type"], row.candidate["local_id"])
+            else:
+                unresolved.append(row.id)
         for row in _of_type(open_rows, "merge_removal"):
+            # Mapped before the removal, so forgetting the record also erases this row's outcome.
+            done(row, row.candidate["entity_type"], row.candidate["local_id"])
             self._remove(row, writer)
-            committed.append(row.id)
 
         now = self._stores.clock.now()
         writer.link_evidence(
@@ -101,26 +114,37 @@ class MergeCommitter:
             skipped_ids=skipped,
         )
 
-    def _commit_person(self, row: StagedImportRow, writer: MergeWriter) -> bool:
+    def _commit_person(self, row: StagedImportRow, writer: MergeWriter) -> str | None:
         candidate = row.candidate
         matched = candidate.get("matched_person_id")
         if matched:
             if not self._active(matched):
-                return False
+                return None
             writer.absorb_person(matched, candidate["row"])
-            writer.link("person", candidate["foreign_id"], matched, "linked", candidate["hash"])
+            writer.link(
+                "person", candidate["foreign_id"], matched, "linked", candidate["hash"], origin=candidate.get("origin")
+            )
             local_id = matched
         else:
             local_id = writer.create("person", candidate["row"])
-            writer.link("person", candidate["foreign_id"], local_id, "created", candidate["hash"])
+            writer.link(
+                "person",
+                candidate["foreign_id"],
+                local_id,
+                "created",
+                candidate["hash"],
+                origin=candidate.get("origin"),
+            )
         writer.link_origin("person", candidate.get("origin"), local_id)
-        return True
+        return local_id
 
     def _commit_record(self, row: StagedImportRow, writer: MergeWriter) -> str | None:
         candidate = row.candidate
         entity_type, foreign_id = candidate["entity_type"], candidate["foreign_id"]
         if entity_type == "group" and candidate.get("group_id"):
-            writer.link("group", foreign_id, candidate["group_id"], "linked", candidate["hash"])
+            writer.link(
+                "group", foreign_id, candidate["group_id"], "linked", candidate["hash"], origin=candidate.get("origin")
+            )
             return str(candidate["group_id"])
         translated = writer.translate(entity_type, candidate["row"])
         if translated is None:
@@ -132,11 +156,11 @@ class MergeCommitter:
                 return None
         existing = writer.existing_duplicate(entity_type, translated)
         if existing is not None:
-            writer.link(entity_type, foreign_id, existing, "linked", candidate["hash"])
+            writer.link(entity_type, foreign_id, existing, "linked", candidate["hash"], origin=candidate.get("origin"))
             local_id = existing
         else:
             local_id = writer.create(entity_type, translated)
-            writer.link(entity_type, foreign_id, local_id, "created", candidate["hash"])
+            writer.link(entity_type, foreign_id, local_id, "created", candidate["hash"], origin=candidate.get("origin"))
         writer.link_origin(entity_type, candidate.get("origin"), local_id)
         return local_id
 
@@ -248,6 +272,44 @@ class MergeCommitter:
         return {**row.candidate, **patch}
 
     # -- internals ------------------------------------------------------
+
+    def _map(
+        self,
+        session: SourceSessionRow,
+        batch_id: str,
+        candidate_id: str,
+        entity_type: str,
+        entity_id: str,
+        transaction_id: str,
+    ) -> None:
+        mapping = CandidateMappingRow(
+            candidate_id=candidate_id,
+            batch_id=batch_id,
+            source_session_id=session.id,
+            disposition=DISPOSITION_ENTITY,
+            entity_type=entity_type,
+            entity_id=entity_id,
+            created_at=self._stores.clock.now(),
+        )
+        self._sources.record_mappings([mapping])
+        audit_mutation(
+            self._stores.audit,
+            self._stores.clock,
+            op="create",
+            entity_type="import_candidate_mapping",
+            entity_id=candidate_id,
+            payload={
+                "batch_id": batch_id,
+                "source_session_id": session.id,
+                "disposition": DISPOSITION_ENTITY,
+                "entity_type": entity_type,
+                "entity_id": entity_id,
+            },
+            replay_payload=candidate_mapping_snapshot(mapping),
+            changed_fields=["disposition", "entity_id", "entity_type"],
+            transaction_id=transaction_id,
+            source="import",
+        )
 
     def _active(self, person_id: str) -> bool:
         person = self._stores.people.get(person_id)

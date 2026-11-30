@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from dataclasses import replace as with_fields
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -105,8 +104,7 @@ class ImportMergeBundle:
         for absorbed, surviving in first.relinks:
             self._relink(peer, absorbed, surviving)
 
-        # Redirects were applied above, so the second plan no longer sees them; keep the merges it proposed.
-        plan = with_fields(plan_merge(document, links.all_links(), writer.local()), local_merges=first.local_merges)
+        plan = plan_merge(document, links.all_links(), writer.local())
         applied["linked"], applied["updated"] = self._apply_direct(plan, writer)
         writer.flush_links()
         rows = self._stage_rows(plan, document)
@@ -148,22 +146,22 @@ class ImportMergeBundle:
             row = record.row
             if record.action == "absorb" and record.local_id is not None:
                 writer.absorb_person(record.local_id, row.row)
-                writer.link(row.entity_type, row.id, record.local_id, "linked", row.hash)
+                writer.link(row.entity_type, row.id, record.local_id, "linked", row.hash, origin=_origin(row))
                 linked += 1
             elif record.action == "skip" and record.write_link and record.local_id is not None:
-                writer.link(row.entity_type, row.id, record.local_id, "linked", row.hash)
+                writer.link(row.entity_type, row.id, record.local_id, "linked", row.hash, origin=_origin(row))
                 linked += 1
             elif record.action == "auto_update" and record.local_id is not None:
                 translated = writer.translate(row.entity_type, row.row)
                 if translated is None:
                     continue
                 writer.update(row.entity_type, record.local_id, translated)
-                writer.link(row.entity_type, row.id, record.local_id, "linked", row.hash)
+                writer.link(row.entity_type, row.id, record.local_id, "linked", row.hash, origin=_origin(row))
                 updated += 1
             elif record.action == "new" and row.entity_type == "organization":
                 # An organization is a name, not a person: it is created, as `set_affiliation` would.
                 local_id = writer.create("organization", row.row)
-                writer.link("organization", row.id, local_id, "created", row.hash)
+                writer.link("organization", row.id, local_id, "created", row.hash, origin=_origin(row))
         return linked, updated
 
     def _relink(self, peer: str, absorbed: str, surviving: str) -> None:
@@ -176,8 +174,13 @@ class ImportMergeBundle:
         absorbed_link = decided.get(absorbed)
         if absorbed_link is None:
             return
+        surviving_link = decided.get(surviving)
+        if surviving_link is not None and surviving_link.local_id != absorbed_link.local_id:
+            # Two local people: the proposed local merge is undecided, and this link is what lets
+            # every later import (a `--replace` included) propose it again until it is settled.
+            return
         links.delete_link(peer, "person", absorbed)
-        if surviving not in decided:
+        if surviving_link is None:
             # The survivor is new to us: the absorbed person's local record now stands for it.
             links.upsert_link(
                 MergeLink(
@@ -275,6 +278,10 @@ class ImportMergeBundle:
                 }
             )
         return rows
+
+
+def _origin(row: Any) -> dict[str, str] | None:
+    return row.origin.model_dump() if row.origin is not None else None
 
 
 def _extras(row: Any, document: MergeBundleDocument) -> dict[str, Any]:

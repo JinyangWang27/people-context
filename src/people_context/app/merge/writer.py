@@ -25,6 +25,7 @@ from people_context.domain.reminder import Reminder
 from people_context.domain.shared import Sensitivity, new_id, normalize_name
 from people_context.domain.tenure import TenurePeriod
 from people_context.domain.trait import Trait
+from people_context.domain.trait_evidence import trait_evidence_key
 from people_context.ports.audit_log import AuditLog
 from people_context.ports.clock import Clock
 from people_context.ports.evidence import TraitEvidenceLink
@@ -103,8 +104,35 @@ class MergeWriter:
         decision: str,
         remote_hash: str | None,
         rejected_local_id: str | None = None,
+        *,
+        origin: Mapping[str, str] | None | bool = False,
     ) -> None:
-        link = MergeLink(self.peer, entity_type, foreign_id, local_id, decision, rejected_local_id, remote_hash)  # type: ignore[arg-type]
+        """Record what one foreign row became. `origin` is the row's origin pointer (None when the
+        sender authored it, so the sender is the origin); False means "keep what is stored"."""
+        if origin is False:
+            stored = next(
+                (
+                    known
+                    for known in self._s.links.links_for_peer(self.peer)
+                    if (known.entity_type, known.foreign_id) == (entity_type, foreign_id)
+                    and known.decision != "distinct"
+                ),
+                None,
+            )
+            is_origin = stored.is_origin if stored is not None else False
+        else:
+            is_origin = origin is None
+        link = MergeLink(
+            self.peer,
+            entity_type,
+            foreign_id,
+            local_id,
+            decision,
+            rejected_local_id,
+            remote_hash,
+            None,
+            is_origin,  # type: ignore[arg-type]
+        )
         if decision == "distinct":
             self._s.links.upsert_link(link)
             return
@@ -113,7 +141,9 @@ class MergeWriter:
     def link_origin(self, entity_type: str, origin: Mapping[str, str] | None, local_id: str) -> None:
         """Also remember the row under the dataset that first authored it, so chains resolve."""
         if origin and origin.get("dataset_id") not in (None, self.peer, self._s.links.dataset_id()):
-            self._s.links.upsert_link(MergeLink(origin["dataset_id"], entity_type, origin["id"], local_id, "linked"))
+            self._s.links.upsert_link(
+                MergeLink(origin["dataset_id"], entity_type, origin["id"], local_id, "linked", is_origin=True)
+            )
 
     def flush_links(self) -> None:
         """Write every pending link with the local hash of what the merge left behind."""
@@ -132,6 +162,7 @@ class MergeWriter:
                     link.rejected_local_id,
                     link.remote_hash,
                     local_hash,
+                    link.is_origin,
                 )
             )
         self._pending.clear()
@@ -199,7 +230,7 @@ class MergeWriter:
         if current_record is not None and hasattr(current_record, "sensitivity") and "sensitivity" in data:
             data["sensitivity"] = _stricter(current_record.sensitivity, data["sensitivity"])
         model = MODELS[entity_type].model_validate(data)
-        self._save(entity_type, model)
+        self._save(entity_type, model, existing=True)
         self._audit("update", entity_type, model)
 
     def absorb_person(self, local_id: str, remote_row: Mapping[str, Any]) -> None:
@@ -268,8 +299,24 @@ class MergeWriter:
             raise VocabularyConflictError(relationship_type)
 
     def link_evidence(self, links: list[TraitEvidenceLink]) -> None:
-        if links:
-            self._s.evidence.link_trait_evidence(links)
+        """Persist and journal each citation, one audit and changelog effect per link, as `RecordTrait` does."""
+        if not links:
+            return
+        self._s.evidence.link_trait_evidence(links)
+        for link in links:
+            key = {"trait_id": link.trait_id, "evidence_type": link.evidence_type, "evidence_id": link.evidence_id}
+            audit_mutation(
+                self._s.audit,
+                self._s.clock,
+                op="create",
+                entity_type="trait_evidence",
+                entity_id=trait_evidence_key(link.trait_id, link.evidence_type, link.evidence_id),
+                payload=key,
+                replay_payload={**key, "created_at": link.created_at.isoformat()},
+                changed_fields=["created_at", "evidence_id", "evidence_type", "trait_id"],
+                source=self.source,
+                transaction_id=self.transaction_id,
+            )
 
     # -- internals -------------------------------------------------------
 
@@ -277,15 +324,15 @@ class MergeWriter:
         normalized = normalize_relationship(data["subject_id"], data["object_id"], data["type"], self._s.vocabulary)
         return {**data, "subject_id": normalized.subject_id, "object_id": normalized.object_id, "type": normalized.type}
 
-    def _save(self, entity_type: str, model: BaseModel) -> None:
+    def _save(self, entity_type: str, model: BaseModel, *, existing: bool = False) -> None:
         if entity_type == "person":
             self._s.people.save_person(model)
         elif entity_type == "organization":
             self._s.organizations.save(model)
         elif entity_type == "group":
-            self._s.groups.save_group(model)
+            (self._s.groups.update_group if existing else self._s.groups.save_group)(model)
         elif entity_type == "group_membership":
-            self._s.groups.save_membership(model)
+            (self._s.groups.update_membership if existing else self._s.groups.save_membership)(model)
         else:
             getattr(self._s.records, f"save_{entity_type}")(model)
 

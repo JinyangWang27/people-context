@@ -16,6 +16,9 @@ CREATE TABLE merge_links (
     rejected_local_id TEXT NOT NULL DEFAULT '',
     remote_hash TEXT,
     local_hash TEXT,
+    -- 1 when `peer_dataset_id` is the database that first recorded the row, so an export names
+    -- the true origin rather than whichever peer link happens to sort first.
+    is_origin INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (peer_dataset_id, entity_type, foreign_id, decision, rejected_local_id)
 );
 CREATE UNIQUE INDEX idx_merge_links_decided

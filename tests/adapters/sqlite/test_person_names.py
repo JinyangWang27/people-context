@@ -43,7 +43,7 @@ def test_names_edit_search_sort_and_restore(tmp_path: Path) -> None:
         with pytest.raises(PersonIndexError):
             use_cases.list_person_index.page(limit=1, cursor=cursor)
         bundle = use_cases.export_sync_bundle.execute()
-        assert bundle.version == 11
+        assert bundle.version == 12
         edits = [entry for entry in bundle.changelog if "preferred_name" in entry.changed_fields]
         assert any(entry.payload["preferred_name"] is None for entry in edits)
     finally:

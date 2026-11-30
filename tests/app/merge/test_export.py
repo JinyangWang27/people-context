@@ -63,12 +63,20 @@ def test_soft_deleted_people_and_their_records_are_not_exported(runtime: Applica
 
 def test_a_row_that_came_from_a_peer_carries_its_origin(runtime: ApplicationRuntime) -> None:
     person = _person(runtime, "Xing Lin")
-    runtime.merge_links.upsert_link(MergeLink("PEER", "person", "F1", person, "created"))
+    runtime.merge_links.upsert_link(MergeLink("AAA", "person", "A1", person, "linked"))
+    runtime.merge_links.upsert_link(MergeLink("PEER", "person", "F1", person, "created", is_origin=True))
 
     document = runtime.use_cases.export_merge_bundle.execute()
 
     origin = document.rows_of("person")[0].origin
     assert origin is not None and (origin.dataset_id, origin.id) == ("PEER", "F1")
+
+
+def test_a_row_only_echoed_by_a_peer_carries_no_origin(runtime: ApplicationRuntime) -> None:
+    person = _person(runtime, "Xing Lin")
+    runtime.merge_links.upsert_link(MergeLink("PEER", "person", "F1", person, "linked"))
+
+    assert runtime.use_cases.export_merge_bundle.execute().rows_of("person")[0].origin is None
 
 
 def test_export_is_byte_identical_for_one_state_and_clock(runtime: ApplicationRuntime) -> None:
