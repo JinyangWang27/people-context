@@ -16,6 +16,7 @@ from people_context.domain.shared import new_id, normalize_name
 from people_context.ports.audit_log import AuditLog
 from people_context.ports.clock import Clock
 from people_context.ports.merge import MergeStore
+from people_context.ports.merge_links import MergeLinkStore, MergeRedirect
 from people_context.ports.repository import PersonReader
 
 
@@ -60,11 +61,13 @@ class MergePeople:
         lifecycle: MergeStore,
         clock: Clock,
         audit: AuditLog,
+        links: MergeLinkStore | None = None,
     ) -> None:
         self._people = people
         self._lifecycle = lifecycle
         self._clock = clock
         self._audit = audit
+        self._links = links
         self._uow = unit_of_work_for(lifecycle, self._audit)
 
     @transactional
@@ -115,6 +118,12 @@ class MergePeople:
             transaction_id=transaction_id,
             source=source,
         )
+        if self._links is not None:
+            # Peers still name the duplicate; their links and the redirect keep it from coming back.
+            self._links.repoint_local(duplicate.id, primary.id)
+            self._links.add_redirect(
+                MergeRedirect(self._links.dataset_id(), duplicate.id, primary.id, self._clock.now())
+            )
         moved = MergeMovedCounts.model_validate(moved_payload)
         return MergePeopleResult(
             person=primary,

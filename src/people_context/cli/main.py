@@ -21,6 +21,7 @@ from people_context.cli.health import cmd_health
 from people_context.cli.imports import cmd_import
 from people_context.cli.insights import cmd_stale, cmd_timeline, cmd_upcoming
 from people_context.cli.maintenance import cmd_doctor, cmd_reindex, cmd_stats, cmd_sync_log, cmd_watch
+from people_context.cli.merge import cmd_merge_export, cmd_merge_import
 from people_context.cli.onboarding import cmd_demo, cmd_init
 from people_context.cli.parser import build_parser
 from people_context.cli.people import (
@@ -59,6 +60,14 @@ CommandHandler = Callable[[ApplicationRuntime, argparse.Namespace], int]
 _SYNC_SUBCOMMANDS: dict[str, CommandHandler] = {"push": cmd_sync_push, "pull": cmd_sync_pull}
 
 
+_MERGE_SUBCOMMANDS: dict[str, CommandHandler] = {"export": cmd_merge_export, "import": cmd_merge_import}
+
+
+def cmd_merge(runtime: ApplicationRuntime, args: argparse.Namespace) -> int:
+    """Dispatch one `merge` subcommand."""
+    return _MERGE_SUBCOMMANDS[args.merge_command](runtime, args)
+
+
 def cmd_sync(runtime: ApplicationRuntime, args: argparse.Namespace) -> int:
     """Dispatch one `sync` subcommand."""
     handler = _SYNC_SUBCOMMANDS[args.sync_command]
@@ -91,6 +100,7 @@ _COMMANDS: dict[str, CommandHandler] = {
     "relationship-types": cmd_relationship_types,
     "normalize-relationships": cmd_normalize_relationships,
     "sync": cmd_sync,
+    "merge": cmd_merge,
     "sync-log": cmd_sync_log,
     "watch": cmd_watch,
     "reindex": cmd_reindex,

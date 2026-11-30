@@ -58,8 +58,8 @@ Once you are satisfied, delete the bundle from the transfer medium and from both
 ## Scope
 
 This is bootstrap restore into an empty database, not continuous two-way sync. Two machines that have both been
-written to since diverging cannot be reconciled by this path; incremental replay between diverged devices is a
-[post-roadmap candidate](../roadmap.md#candidates), not a shipped feature.
+written to since diverging are reconciled with `pctx merge export` and `pctx merge import` instead, which review
+every new identity and remember what they decided; see [Merging databases](../cli.md#merging-databases).
 
 ## Next
 

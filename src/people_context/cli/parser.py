@@ -510,6 +510,34 @@ def build_parser() -> argparse.ArgumentParser:
     )
     sync_pull.add_argument("--yes", action="store_true", help="Skip the confirmation prompt.")
 
+    merge = subparsers.add_parser(
+        "merge", help="Merge another people-context database into this one, with review of every new identity."
+    )
+    merge_subcommands = merge.add_subparsers(dest="merge_command", required=True)
+    merge_export = merge_subcommands.add_parser(
+        "export",
+        help="Write this database as a plaintext merge bundle; store or transport it only when encrypted.",
+    )
+    merge_export.add_argument(
+        "--output",
+        required=True,
+        help="Directory that receives the owner-only people-context-merge-bundle.json file.",
+    )
+    merge_import = merge_subcommands.add_parser(
+        "import",
+        help="Reconcile another database's merge bundle with this one and stage what needs review.",
+    )
+    merge_import.add_argument(
+        "--input",
+        required=True,
+        help="The bundle file, or a directory containing people-context-merge-bundle.json.",
+    )
+    merge_import.add_argument(
+        "--replace",
+        action="store_true",
+        help="Withdraw a still-pending merge batch from the same database and stage this bundle instead.",
+    )
+
     sync_log = subparsers.add_parser("sync-log", help="Inspect the local replayable changelog.")
     sync_log.add_argument("--limit", type=int, default=50, help="Maximum number of recent entries.")
     sync_log.add_argument("--entity", default=None, help="Filter by exact entity id.")
@@ -704,6 +732,11 @@ def build_parser() -> argparse.ArgumentParser:
     import_commit.add_argument("batch_id", help="Batch id reported by `pctx import stage`.")
     selection = import_commit.add_mutually_exclusive_group(required=True)
     selection.add_argument("--all", action="store_true", help="Accept every candidate in the batch.")
+    selection.add_argument(
+        "--accept-strong",
+        action="store_true",
+        help="Merge batches: accept every strong identity match and every new record, nothing else.",
+    )
     selection.add_argument(
         "--accept",
         action="extend",

@@ -64,8 +64,10 @@ or forget operations cannot revoke copies.
 
 These are candidates, not commitments:
 
-- incremental two-way sync replay, pairing, relay, and peer cursors between two already-diverged devices
-  (M11 covers only bundle export and empty-database bootstrap restore);
+- incremental changelog replay, pairing, relay, and peer cursors between devices (diverged databases can already
+  be reconciled by reviewed snapshot merge, `pctx merge`; M11 covers bundle export and empty-database restore);
+- scoped sharing of chosen people with another user through the merge bundle (its `scope` and `max_sensitivity`
+  fields are reserved for it);
 - multi-user ownership and sharing;
 - authenticated remote transport;
 - reminder notification daemon (M13 ships only a pull-based calendar-feed export);

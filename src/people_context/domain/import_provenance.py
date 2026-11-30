@@ -87,6 +87,12 @@ STAGED_CANDIDATE_TYPES: Final[frozenset[str]] = frozenset(
     }
 )
 
+#: Rows only `pctx merge import` stages. They are persisted and restored like any other candidate,
+#: but no extractor or agent ever produces them, and the merge committer alone decides them.
+MERGE_CANDIDATE_TYPES: Final[frozenset[str]] = frozenset(
+    {"merge_person", "merge_record", "merge_conflict", "merge_removal", "merge_local_merge"}
+)
+
 #: Canonical fields naming exactly one other candidate in the same batch.
 STAGED_REFERENCE_FIELDS: Final[tuple[str, ...]] = (
     "person_candidate_id",
@@ -145,6 +151,12 @@ REQUIRED_STAGED_REFERENCES: Final[dict[str, tuple[str, ...]]] = {
     "relationship": ("from_candidate_id", "to_candidate_id"),
     "group": (),
     "group_membership": ("person_candidate_id", "group_candidate_id"),
+    # Merge rows name records of another database and local ids, never batch-local candidates.
+    "merge_person": (),
+    "merge_record": (),
+    "merge_conflict": (),
+    "merge_removal": (),
+    "merge_local_merge": (),
 }
 
 
@@ -162,7 +174,7 @@ def check_staged_candidate(candidate: dict[str, Any]) -> str:
     names the missing one is what the batch-local closure elsewhere reports against.
     """
     candidate_type = candidate.get("type")
-    if candidate_type not in STAGED_CANDIDATE_TYPES:
+    if candidate_type not in STAGED_CANDIDATE_TYPES | MERGE_CANDIDATE_TYPES:
         raise ValueError("staged candidate must carry a supported type")
     kind = str(candidate_type)
     for field_name in REQUIRED_STAGED_REFERENCES[kind]:

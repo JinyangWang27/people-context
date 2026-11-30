@@ -50,7 +50,7 @@ SYNC_BUNDLE_FORMAT = "people-context-sync-bundle"
 #: The only version this release emits and restores. The bundle is deliberately not additively
 #: extensible within a version — a reader that accepts a field must understand it — so new primary
 #: state, a new candidate type, or a new status value takes a new version.
-SYNC_BUNDLE_VERSION = 11
+SYNC_BUNDLE_VERSION = 12
 
 #: Upper bound on reported reasons. A hostile or badly corrupted document must not turn one
 #: refusal into an unbounded message; the count of suppressed reasons is reported instead.
@@ -603,7 +603,7 @@ class SyncBundleDocument(StrictBundleModel):
     """
 
     format: Literal["people-context-sync-bundle"]
-    version: Literal[11]
+    version: Literal[12]
     created_at: UtcDatetime
     origin_device_id: Identifier
     watermark: BundleWatermark
@@ -616,6 +616,19 @@ class SyncBundleDocument(StrictBundleModel):
     groups: list[BundleGroup]
     group_memberships: list[BundleGroupMembership]
     education: list[BundleEducation]
+
+
+def _produced_type(candidate: dict[str, Any], candidate_type: str) -> str:
+    """Return the kind of record a staged candidate produces when committed.
+
+    Ordinary candidates produce their own kind. A merge row produces the kind it carries, and a
+    merge person or local-merge decision produces a person.
+    """
+    if candidate_type in ("merge_person", "merge_local_merge"):
+        return "person"
+    if candidate_type in ("merge_record", "merge_conflict", "merge_removal"):
+        return str(candidate.get("entity_type"))
+    return candidate_type
 
 
 def parse_bundle_payload(payload: Any) -> SyncBundleDocument:
@@ -750,7 +763,7 @@ def _import_details(document: SyncBundleDocument) -> list[str]:
         staged_batch_of[row.id] = row.batch_id
         candidate_type = row.candidate.get("type")
         if isinstance(candidate_type, str):
-            staged_type_of[row.id] = candidate_type
+            staged_type_of[row.id] = _produced_type(row.candidate, candidate_type)
         if candidate_type == "person":
             people_by_batch.setdefault(row.batch_id, set()).add(row.id)
         elif candidate_type in EVIDENCE_CAPABLE_STAGED_TYPES:

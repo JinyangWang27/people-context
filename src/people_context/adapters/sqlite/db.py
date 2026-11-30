@@ -410,6 +410,7 @@ def _configure_and_migrate(conn: sqlite3.Connection, *, is_memory: bool) -> None
     conn.execute("PRAGMA busy_timeout=5000")
     _run_migrations(conn)
     _ensure_local_device(conn)
+    _ensure_dataset_identity(conn)
 
 
 def _discover_migrations() -> list[tuple[int, str]]:
@@ -528,6 +529,17 @@ def _run_migrations(conn: sqlite3.Connection) -> None:
             if conn.in_transaction:
                 conn.rollback()
             raise
+
+
+def _ensure_dataset_identity(conn: sqlite3.Connection) -> None:
+    """Mint this database's merge-peer identity once."""
+    if conn.execute("SELECT 1 FROM dataset_identity LIMIT 1").fetchone() is not None:
+        return
+    conn.execute(
+        "INSERT INTO dataset_identity (id, created_at) VALUES (?, ?)",
+        (new_id(), datetime.now(UTC).isoformat()),
+    )
+    conn.commit()
 
 
 def _ensure_local_device(conn: sqlite3.Connection) -> None:

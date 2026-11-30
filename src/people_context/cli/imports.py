@@ -643,7 +643,12 @@ def cmd_import_commit(runtime: ApplicationRuntime, args: argparse.Namespace) -> 
     what keeps the selection the batch's own candidate ids rather than a wildcard the commit
     use case would have to interpret.
     """
-    if args.all:
+    if getattr(args, "accept_strong", False):
+        review = _bounded_review(runtime, args.batch_id)
+        if isinstance(review, int):
+            return review
+        accepted_ids = [row.id for row in review.candidates if _strong_or_new(row)]
+    elif args.all:
         review = _bounded_review(runtime, args.batch_id)
         if isinstance(review, int):
             return review
@@ -673,6 +678,21 @@ def cmd_import_commit(runtime: ApplicationRuntime, args: argparse.Namespace) -> 
         return 0
     print_import_commit(result)
     return 0
+
+
+def _strong_or_new(row: ImportReviewRow) -> bool:
+    """A pending merge row that `--accept-strong` takes: a strong person match, or a new record."""
+    candidate = row.candidate
+    if row.status != STAGING_STATUS_PENDING:
+        return False
+    if candidate.get("type") == "merge_record":
+        return True
+    if candidate.get("type") != "merge_person" or not candidate.get("matched_person_id"):
+        return False
+    return any(
+        suggestion.get("local_id") == candidate["matched_person_id"] and suggestion.get("tier") == "strong"
+        for suggestion in candidate.get("suggestions", [])
+    )
 
 
 def parse_candidate_selection(tokens: list[str], rows: list[ImportReviewRow]) -> list[str] | None:

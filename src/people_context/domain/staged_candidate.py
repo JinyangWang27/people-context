@@ -342,6 +342,82 @@ class StagedMembership(StrictStagedModel):
         return self
 
 
+class StagedMergeSuggestion(StrictStagedModel):
+    """One local person a merged-in person could be, with how strongly the evidence says so."""
+
+    local_id: NonBlank
+    name: str
+    tier: Literal["strong", "medium", "weak", "conflict"]
+    reasons: list[str]
+
+
+class StagedMergePerson(StrictStagedModel):
+    """A person from another database awaiting an identity decision.
+
+    `matched_person_id` is pre-set only for a strong suggestion; a reviewer may set it to any
+    active local person or clear it. Accepted with an id, the person is linked; accepted without
+    one, a new person is created; withdrawn, every suggestion is remembered as a different person.
+    """
+
+    type: Literal["merge_person"]
+    peer: NonBlank
+    foreign_id: NonBlank
+    name: str
+    row: dict[str, Any]
+    hash: NonBlank
+    origin: dict[str, str] | None = None
+    suggestions: list[StagedMergeSuggestion]
+    matched_person_id: str | None = None
+
+
+class StagedMergeRecord(StrictStagedModel):
+    """A record from another database this one does not hold yet."""
+
+    type: Literal["merge_record"]
+    peer: NonBlank
+    entity_type: NonBlank
+    foreign_id: NonBlank
+    row: dict[str, Any]
+    hash: NonBlank
+    origin: dict[str, str] | None = None
+    waits_on: list[str]
+    note: str | None = None
+    group_id: str | None = None
+    vocabulary: list[dict[str, Any]] | None = None
+    evidence: list[dict[str, str]] | None = None
+
+
+class StagedMergeConflict(StrictStagedModel):
+    """A record both databases changed since they last merged. Accepting takes the other side's version."""
+
+    type: Literal["merge_conflict"]
+    peer: NonBlank
+    entity_type: NonBlank
+    foreign_id: NonBlank
+    local_id: NonBlank
+    row: dict[str, Any]
+    hash: NonBlank
+
+
+class StagedMergeRemoval(StrictStagedModel):
+    """A linked record the other database no longer holds. Accepting removes it here too."""
+
+    type: Literal["merge_removal"]
+    peer: NonBlank
+    entity_type: NonBlank
+    foreign_id: NonBlank
+    local_id: NonBlank
+
+
+class StagedMergeLocalMerge(StrictStagedModel):
+    """Two local people the other database merged into one. Accepting merges them here."""
+
+    type: Literal["merge_local_merge"]
+    peer: NonBlank
+    absorbed_local_id: NonBlank
+    surviving_local_id: NonBlank
+
+
 StagedCandidate = Annotated[
     StagedPerson
     | StagedInteraction
@@ -352,7 +428,12 @@ StagedCandidate = Annotated[
     | StagedTrait
     | StagedRelationship
     | StagedGroup
-    | StagedMembership,
+    | StagedMembership
+    | StagedMergePerson
+    | StagedMergeRecord
+    | StagedMergeConflict
+    | StagedMergeRemoval
+    | StagedMergeLocalMerge,
     Field(discriminator="type"),
 ]
 
@@ -367,6 +448,15 @@ STAGED_CANDIDATE_MODELS: dict[str, type[StrictStagedModel]] = {
     "relationship": StagedRelationship,
     "group": StagedGroup,
     "group_membership": StagedMembership,
+}
+
+#: Rows only `pctx merge import` stages; kept apart so the stager's vocabulary is unchanged.
+MERGE_CANDIDATE_MODELS: dict[str, type[StrictStagedModel]] = {
+    "merge_person": StagedMergePerson,
+    "merge_record": StagedMergeRecord,
+    "merge_conflict": StagedMergeConflict,
+    "merge_removal": StagedMergeRemoval,
+    "merge_local_merge": StagedMergeLocalMerge,
 }
 
 _STAGED_ADAPTER: TypeAdapter[Any] = TypeAdapter(StagedCandidate)

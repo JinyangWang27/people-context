@@ -32,6 +32,14 @@ class SqliteGroupStore:
     def save_membership(self, membership: GroupMembership) -> None:
         self._insert("group_memberships", group_membership_values(membership))
 
+    def update_group(self, group: Group) -> None:
+        """Rewrite an existing group in place. Never a delete-and-insert, which would cascade its memberships."""
+        self._update("identified_groups", group_values(group))
+
+    def update_membership(self, membership: GroupMembership) -> None:
+        """Rewrite an existing membership in place."""
+        self._update("group_memberships", group_membership_values(membership))
+
     def find_groups(
         self,
         *,
@@ -101,6 +109,14 @@ class SqliteGroupStore:
             ).fetchall()
         }
         return [(membership, groups[membership.group_id]) for membership in memberships]
+
+    def _update(self, table: str, values: dict[str, Any]) -> None:
+        assignments = ", ".join(f"{column} = ?" for column in values if column != "id")
+        with SqliteUnitOfWork(self._conn):
+            self._conn.execute(
+                f"UPDATE {table} SET {assignments} WHERE id = ?",  # noqa: S608 - internal table constants
+                (*(value for column, value in values.items() if column != "id"), values["id"]),
+            )
 
     def _insert(self, table: str, values: dict[str, Any]) -> None:
         columns = ", ".join(values)
