@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import unicodedata
 from datetime import UTC, date, datetime
 from enum import StrEnum
@@ -77,6 +78,18 @@ class ValidityPeriod(BaseModel):
 def new_id() -> str:
     """Return a fresh ULID string (26-char Crockford, sortable)."""
     return str(ULID())
+
+
+_ID_SHAPE = re.compile(r"[0-9A-HJKMNP-TV-Z]{26}", re.IGNORECASE)
+
+
+def is_id_shaped(value: str) -> bool:
+    """Whether a reference has the shape of an id `new_id` mints, so it names a record rather than a name.
+
+    No person or organization name is 26 Crockford characters, so a reference with that shape is
+    looked up as an id and, when nothing has it, refused rather than stored as a new record's name.
+    """
+    return _ID_SHAPE.fullmatch(value.strip()) is not None
 
 
 def utc_now() -> datetime:

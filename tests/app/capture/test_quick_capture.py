@@ -534,3 +534,50 @@ class TestSubject:
 
         assert result.status == "invalid_request"
         assert len(runtime.repo.list_people()) == 1
+
+
+class TestPersonIds:
+    """A person id names that person; it is never taken as a new person's name.
+
+    An agent holds ids after `resolve_person`, and the CLI documents its person arguments as "an
+    active person id, or a name". Read as a name, an id matched nobody and became a new person
+    whose canonical name was the id, with the statement filed on that stranger.
+    """
+
+    def test_an_active_person_id_records_on_that_person(self, runtime: ApplicationRuntime) -> None:
+        alex = _seed(runtime, "Alex")
+
+        result = runtime.use_cases.quick_capture.execute(QuickCaptureInput(person=alex, org="NMDC"))
+
+        assert result.status == "recorded" and not result.created
+        assert (result.person_id, result.canonical_name) == (alex, "Alex")
+        assert [person.id for person in runtime.repo.list_people()] == [alex]
+
+    def test_an_active_person_id_names_the_subject(self, runtime: ApplicationRuntime) -> None:
+        dana = _seed(runtime, "Dana Ito")
+        pat = _seed(runtime, "Pat Lee")
+
+        result = runtime.use_cases.quick_capture.execute(
+            QuickCaptureInput(person=pat, subject=dana, relationship="reports_to")
+        )
+
+        assert result.status == "recorded"
+        assert result.recorded[0].summary == "reports_to (from Dana Ito)"
+
+    def test_an_unknown_person_id_creates_nobody(self, runtime: ApplicationRuntime) -> None:
+        result = runtime.use_cases.quick_capture.execute(
+            QuickCaptureInput(person="01M6Y5NYRD9F4SA0M5S032TVA0", org="NMDC")
+        )
+
+        assert result.status == "invalid_request"
+        assert runtime.repo.list_people() == []
+
+    def test_a_deleted_person_id_creates_nobody(self, runtime: ApplicationRuntime) -> None:
+        gone = _seed(runtime, "Alex")
+        runtime.conn.execute("UPDATE persons SET deleted_at = ? WHERE id = ?", (datetime.now(UTC).isoformat(), gone))
+        runtime.conn.commit()
+
+        result = runtime.use_cases.quick_capture.execute(QuickCaptureInput(person=gone, org="NMDC"))
+
+        assert result.status == "invalid_request"
+        assert runtime.repo.list_people() == []

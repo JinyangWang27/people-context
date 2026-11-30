@@ -48,7 +48,7 @@ from people_context.app.records import (
 from people_context.app.relationships import SetRelationship, SetRelationshipInput
 from people_context.app.relationships.policy import relationship_display_type
 from people_context.domain.person import Person, is_email_shaped
-from people_context.domain.shared import Sensitivity, new_id
+from people_context.domain.shared import Sensitivity, is_id_shaped, new_id
 from people_context.domain.trait import TraitCategory
 from people_context.ports.audit_log import AuditLog
 from people_context.ports.relationship_vocabulary import RelationshipVocabularyReader
@@ -347,9 +347,29 @@ class QuickCapture:
             )
         return top
 
+    def _by_id(self, reference: str) -> Person | QuickCaptureResult | None:
+        """Return the active person an id-shaped reference names, a refusal when none does, or None for a name.
+
+        An agent holds ids after `resolve_person`, and the CLI documents its person arguments as an id or
+        a name. Matched as a name, an id finds nobody and would become a new person named after it.
+        """
+        if not is_id_shaped(reference):
+            return None
+        person = self._people.get(reference.strip())
+        if person is None or person.deleted_at is not None:
+            return QuickCaptureResult(
+                status="invalid_request",
+                message=f"No active person has the id {reference!r}, and an id is not a name; nothing was "
+                "recorded. Resolve the person again, or call with their name.",
+            )
+        return person
+
     def _identify_subject(self, data: QuickCaptureInput) -> Person | QuickCaptureResult | None:
         if data.subject is None:
             return None
+        by_id = self._by_id(data.subject)
+        if by_id is not None:
+            return by_id
         match = self._match(data.subject, ResolutionHints())
         if isinstance(match, QuickCaptureResult):
             return match
@@ -363,6 +383,11 @@ class QuickCapture:
         return subject
 
     def _identify(self, data: QuickCaptureInput, transaction_id: str) -> tuple[str, str, bool] | QuickCaptureResult:
+        by_id = self._by_id(data.person)
+        if isinstance(by_id, QuickCaptureResult):
+            return by_id
+        if by_id is not None:
+            return by_id.id, by_id.canonical_name, False
         # The relationship hint scores links to the user, so it only applies when the user is the subject.
         relationship_hint = data.relationship if data.subject is None else None
         hints = ResolutionHints(org=data.org, role=data.role, relationship=relationship_hint)

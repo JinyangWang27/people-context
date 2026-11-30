@@ -123,3 +123,13 @@ def test_subject_records_a_relationship_between_two_other_people(
     assert "+ relationship: manages (from Dana Ito)" in capsys.readouterr().out
 
     assert cli.main(["--db", db, "remember", "Pat Lee", "--subject", "Nobody Here", "--relationship", "manages"]) == 1
+
+
+def test_a_person_id_records_on_that_person(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = str(tmp_path / "r.db")
+    assert cli.main(["--db", db, "remember", "Alex", "--org", "Acme", "--json"]) == 0
+    alex = json.loads(capsys.readouterr().out)["person_id"]
+
+    assert cli.main(["--db", db, "remember", alex, "--org", "NMDC"]) == 0
+
+    assert capsys.readouterr().out.startswith(f"Matched Alex ({alex})")

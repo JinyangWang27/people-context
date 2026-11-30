@@ -261,7 +261,9 @@ def build_parser() -> argparse.ArgumentParser:
         "remember",
         help="Record one statement about one person: resolves the name, creates them if new, writes once.",
     )
-    remember.add_argument("person", type=_person_name, help="Name or alias as you would say it.")
+    remember.add_argument(
+        "person", type=_person_name, help="An active person id, or a name or alias as you would say it."
+    )
     remember.add_argument("note", nargs="?", default=None, help="What to remember; classified unless --kind is given.")
     remember.add_argument("--kind", choices=CAPTURE_KINDS, default="auto", help="Record kind (default: auto).")
     remember.add_argument(
@@ -277,7 +279,7 @@ def build_parser() -> argparse.ArgumentParser:
     remember.add_argument(
         "--subject",
         default=None,
-        help="An existing person --relationship runs from instead of you, e.g. --subject Dmitrii "
+        help="An existing person (id or name) --relationship runs from instead of you, e.g. --subject Dmitrii "
         "--relationship reports_to.",
     )
     remember.add_argument("--predicate", default=None, help="Fact predicate (default: note).")

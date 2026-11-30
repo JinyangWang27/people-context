@@ -2,16 +2,12 @@
 
 from __future__ import annotations
 
-import re
-
 from people_context.app._mutation import OrganizationNotFoundError, audit_mutation, snapshot
 from people_context.domain.organization import Organization
-from people_context.domain.shared import normalize_name
+from people_context.domain.shared import is_id_shaped, normalize_name
 from people_context.ports.audit_log import AuditLog
 from people_context.ports.clock import Clock
 from people_context.ports.records import OrganizationStore
-
-_ULID_PATTERN = re.compile(r"^[0-9A-HJKMNP-TV-Z]{26}$", re.IGNORECASE)
 
 
 def resolve_organization(
@@ -33,7 +29,7 @@ def resolve_organization(
     education resolve the same name to the same row.
     """
     organization = organizations.get(org)
-    if organization is None and _ULID_PATTERN.fullmatch(org):
+    if organization is None and is_id_shaped(org):
         raise OrganizationNotFoundError(org)
     if organization is None:
         organization = organizations.get_by_normalized_name(normalize_name(org))
