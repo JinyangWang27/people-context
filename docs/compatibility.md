@@ -14,11 +14,11 @@ server commands and the `pctx` CLI.
 
 Integration packages are not covered here, and they do not share one versioning rule:
 
-- the Claude Code (`.claude-plugin`) and OpenClaw packages carry their own version, released on their own policy
-  and independent of the server version;
-- the Codex package (`.codex-plugin/plugin.json`) is currently **coupled** to the primary release version: the
-  release automation rewrites it with every primary release and packaging tests assert the two match. Treat its
-  version as a restatement of the server version, not as an independent signal about the plugin.
+- the OpenClaw package carries its own version, released on its own policy and independent of the server version;
+- the Codex (`.codex-plugin/plugin.json`) and Claude Code (`.claude-plugin`) packages are currently **coupled** to
+  the primary release version: the release automation rewrites them with every primary release and packaging tests
+  assert they match. Treat their version as a restatement of the server version, not as an independent signal
+  about the plugin.
 
 ## MCP tools and responses
 
@@ -244,8 +244,8 @@ scraped Markdown or table output.
   is available only when that extra is installed, and its models and pins may change.
 - **Third-party surfaces.** MCP client behavior, editor configuration formats, registry metadata schemas, and
   container base images follow their own upstream compatibility policies.
-- **Integration packages.** The Claude Code and OpenClaw plugin manifests version independently; the Codex plugin
-  manifest tracks the primary release version, as described under [Scope and versioning](#scope-and-versioning).
+- **Integration packages.** The OpenClaw plugin manifest versions independently; the Codex and Claude Code plugin
+  manifests track the primary release version, as described under [Scope and versioning](#scope-and-versioning).
 
 ## Reporting a compatibility regression
 
