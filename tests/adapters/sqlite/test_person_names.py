@@ -77,7 +77,7 @@ def test_version_10_migration_preserves_existing_identity(tmp_path: Path) -> Non
         assert person is not None
         assert person.canonical_name == person.display_name == "王小明"
         assert (person.preferred_name, person.given_name, person.family_name) == (None, None, None)
-        assert upgraded.execute("PRAGMA user_version").fetchone()[0] == 14
+        assert upgraded.execute("PRAGMA user_version").fetchone()[0] == 15
         assert upgraded.execute("SELECT COUNT(*) FROM audit_log").fetchone()[0] == 0
         assert upgraded.execute("SELECT COUNT(*) FROM changelog").fetchone()[0] == 0
     finally:

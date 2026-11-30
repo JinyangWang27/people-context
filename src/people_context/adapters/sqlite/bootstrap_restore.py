@@ -62,6 +62,10 @@ _BASELINE_EMPTY_TABLES = (
     "changelog",
     "sync_conflicts",
     "person_search",
+    # `dataset_identity` is deliberately absent: the destination keeps its own merge identity.
+    "merge_links",
+    "merge_forget_markers",
+    "merge_redirects",
 )
 
 
