@@ -46,6 +46,8 @@ def test_release_config_updates_all_coupled_primary_versions() -> None:
         ("json", "server.json", "$.packages[0].version"),
         ("json", "server.json", "$.packages[0].runtimeArguments[0].value"),
         ("json", "mcpb/manifest.json", "$.version"),
+        ("json", ".claude-plugin/plugin.json", "$.version"),
+        ("json", ".claude-plugin/marketplace.json", "$.plugins[0].version"),
         ("json", ".codex-plugin/plugin.json", "$.version"),
         ("generic", "mcpb/pyproject.toml", None),
         ("generic", "tests/test_packaging_metadata.py", None),

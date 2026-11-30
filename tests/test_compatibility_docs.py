@@ -96,22 +96,27 @@ def test_bundle_versioning_statement_matches_the_strict_reader() -> None:
 
 
 def test_integration_version_domains_match_release_automation() -> None:
-    """The Codex manifest is rewritten by primary releases, so the promise must not call it independent."""
+    """Primary releases rewrite the Codex and Claude Code manifests, so the promise must not call them independent."""
     codex_version = json.loads(_read(".codex-plugin/plugin.json"))["version"]
     primary_version = tomllib.loads(_read("pyproject.toml"))["project"]["version"]
     claude_version = json.loads(_read(".claude-plugin/plugin.json"))["version"]
+    claude_marketplace_version = json.loads(_read(".claude-plugin/marketplace.json"))["plugins"][0]["version"]
     release_targets = {
         entry["path"] for entry in json.loads(_read("release-please-config.json"))["packages"]["."]["extra-files"]
     }
 
     assert codex_version == primary_version
     assert ".codex-plugin/plugin.json" in release_targets
-    assert claude_version != primary_version
-    assert ".claude-plugin/plugin.json" not in release_targets
+    assert claude_version == claude_marketplace_version == primary_version
+    assert ".claude-plugin/plugin.json" in release_targets
+    assert ".claude-plugin/marketplace.json" in release_targets
 
     document = _read("docs/compatibility.md")
-    assert "the Codex package (`.codex-plugin/plugin.json`) is currently **coupled**" in document
-    assert "the Claude Code (`.claude-plugin`) and OpenClaw packages carry their own version" in document
+    assert (
+        "the Codex (`.codex-plugin/plugin.json`) and Claude Code (`.claude-plugin`) packages are currently **coupled**"
+        in document
+    )
+    assert "the OpenClaw package carries its own version" in document
 
 
 def test_promise_leaves_vault_markdown_unfrozen_and_invents_no_deprecation_window() -> None:

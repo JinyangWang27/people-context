@@ -99,8 +99,10 @@ Please writes. `mcpb/manifest.json.manifest_version` stays the MCPB **schema** v
 The guarantees a major version makes binding are in [compatibility.md](compatibility.md).
 
 Version domains that wrap or distribute the server stay explicit rather than accidentally synchronized. The
-`.codex-plugin` manifest is coupled to the primary release and rewritten by Release Please; the
-`.claude-plugin`, OpenClaw, and Obsidian packages carry their own versions and are bumped on their own policy.
+`.codex-plugin` manifest and the `.claude-plugin` plugin and marketplace manifests are coupled to the primary
+release and rewritten by Release Please, so every release reaches installed Claude Code plugins through
+`claude plugin update`; the OpenClaw and Obsidian packages carry their own versions and are bumped on their own
+policy.
 
 ## Publish a release
 

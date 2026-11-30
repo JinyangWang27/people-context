@@ -207,7 +207,7 @@ claude plugin marketplace update people-context-plugins
 claude plugin update people-context@people-context-plugins
 ```
 
-The plugin and marketplace entry use semantic versioning, starting at `0.1.0`. Bump both version fields whenever a release should become available to installed users. Ordinary commits that do not change the version are not treated as plugin updates.
+The plugin and marketplace entry carry the primary `people-context` release version: Release Please rewrites both fields with every release, so each release becomes available to installed users through `claude plugin update`. Ordinary commits between releases do not change the version and are not treated as plugin updates.
 
 ## Local validation
 
