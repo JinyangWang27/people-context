@@ -114,11 +114,20 @@ class SqliteMergeLinkStore:
         return deleted
 
     def pending_merge_batch(self, peer_dataset_id: str) -> tuple[str, str] | None:
-        """Return (session id, batch id) of a merge batch from this peer that still has pending rows."""
+        """Return (session id, batch id) of a merge batch from this peer that still has pending rows.
+
+        The peer is read from the pending rows themselves, never from the receipt: forget cleanup
+        scrubs a receipt's caller metadata (`external_source_id` included), and a guard that
+        depended on it would stop seeing a batch that is still waiting for review.
+        """
         row = self._conn.execute(
             """SELECT s.id AS session_id, s.batch_id AS batch_id FROM import_source_sessions s
-               WHERE s.source_kind = 'merge_bundle' AND s.external_source_id = ?
-                 AND EXISTS (SELECT 1 FROM import_staging st WHERE st.batch_id = s.batch_id AND st.status = 'pending')
+               WHERE s.source_kind = 'merge_bundle'
+                 AND EXISTS (
+                     SELECT 1 FROM import_staging st
+                     WHERE st.batch_id = s.batch_id AND st.status = 'pending'
+                       AND json_extract(st.candidate_json, '$.peer') = ?
+                 )
                ORDER BY s.created_at DESC, s.id DESC LIMIT 1""",
             (peer_dataset_id,),
         ).fetchone()

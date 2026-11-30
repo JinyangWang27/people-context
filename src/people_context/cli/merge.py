@@ -25,7 +25,7 @@ def cmd_merge_export(runtime: ApplicationRuntime, args: argparse.Namespace) -> i
     except OSError as exc:
         print(f"Cannot write the merge bundle to {directory}: {exc.strerror or exc}", file=sys.stderr)
         return 1
-    counts = Counter(row.entity_type for row in document.rows)
+    counts: Counter[str] = Counter(row.entity_type for row in document.rows)
     print(f"Wrote merge bundle to {destination}.")
     print(
         ", ".join(f"{entity_type.replace('_', ' ')} {counts[entity_type]}" for entity_type in MERGE_ENTITY_TYPES) + "."

@@ -125,6 +125,12 @@ class MergeCommitter:
                 "person", candidate["foreign_id"], matched, "linked", candidate["hash"], origin=candidate.get("origin")
             )
             local_id = matched
+        elif (already := writer.resolve("person", candidate["foreign_id"])) is not None and self._active(already):
+            # Another batch from this peer already brought this person in; never create a second one.
+            local_id = already
+            writer.link(
+                "person", candidate["foreign_id"], local_id, "linked", candidate["hash"], origin=candidate.get("origin")
+            )
         else:
             local_id = writer.create("person", candidate["row"])
             writer.link(

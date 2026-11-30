@@ -375,3 +375,34 @@ def test_a_remote_group_rename_and_membership_change_update_in_place(pair: Pair)
 
 def _rows_of(runtime: ApplicationRuntime, sql: str) -> list[str]:
     return [str(row[0]) for row in runtime.conn.execute(sql).fetchall()]
+
+
+def test_forget_cleanup_does_not_hide_a_pending_merge_batch(pair: Pair) -> None:
+    hiba, xing = _person(pair.b, "Hiba"), _person(pair.b, "Xing Lin")
+    first = pair.merge(pair.b, pair.a)
+    rows = {row.candidate.get("name"): row for row in _rows(pair.a, first.batch_id)}
+    pair.a.use_cases.commit_import.execute(first.batch_id, [rows["Hiba"].id])
+    local_hiba = next(p.id for p in pair.a.repo.list_people() if p.canonical_name == "Hiba")
+
+    pair.a.use_cases.forget.execute(local_hiba, "person")
+    # Cleanup scrubbed the receipt's caller metadata, which the guard must not depend on.
+    assert pair.a.import_sources.session_for_batch(first.batch_id).external_source_id is None
+
+    with pytest.raises(ImportPipelineError) as caught:
+        pair.merge(pair.b, pair.a)
+    assert caught.value.code == "merge_batch_pending"
+    assert hiba and xing and rows["Xing Lin"].status == "pending"
+
+
+def test_committing_a_person_another_batch_already_linked_reuses_them(pair: Pair) -> None:
+    _person(pair.b, "Hiba")
+    first = pair.merge(pair.b, pair.a)
+    second = pair.merge(pair.b, pair.a, replace=True)
+    _commit_all(pair.a, second.batch_id)
+    stale = [row.id for row in _rows(pair.a, first.batch_id) if row.candidate["type"] == "merge_person"]
+    pair.a.conn.execute("UPDATE import_staging SET status = 'pending' WHERE id = ?", (stale[0],))
+    pair.a.conn.commit()
+
+    pair.a.use_cases.commit_import.execute(first.batch_id, stale)
+
+    assert _people(pair.a) == ["Hiba"]

@@ -259,7 +259,7 @@ def build_row(entity_type: str, row: Mapping[str, Any], origin: MergeOrigin | No
     """Validate one portable row and wrap it with its id and hash."""
     parsed = ROW_MODELS[entity_type].model_validate(dict(row)).model_dump(mode="json")
     return MergeRow(
-        entity_type=entity_type,  # type: ignore[arg-type]
+        entity_type=entity_type,
         id=parsed["id"],
         hash=content_hash(entity_type, parsed),
         origin=origin,

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, cast
 
 from pydantic import BaseModel
 
@@ -29,7 +29,7 @@ from people_context.domain.trait_evidence import trait_evidence_key
 from people_context.ports.audit_log import AuditLog
 from people_context.ports.clock import Clock
 from people_context.ports.evidence import TraitEvidenceLink
-from people_context.ports.merge_links import MergeExportReader, MergeLink
+from people_context.ports.merge_links import LinkDecision, MergeExportReader, MergeLink
 
 MODELS: dict[str, type[BaseModel]] = {
     "person": Person,
@@ -127,11 +127,11 @@ class MergeWriter:
             entity_type,
             foreign_id,
             local_id,
-            decision,
+            cast(LinkDecision, decision),
             rejected_local_id,
             remote_hash,
             None,
-            is_origin,  # type: ignore[arg-type]
+            is_origin,
         )
         if decision == "distinct":
             self._s.links.upsert_link(link)
