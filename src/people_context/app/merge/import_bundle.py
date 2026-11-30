@@ -7,7 +7,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from people_context.app._mutation import transactional, unit_of_work_for
+from people_context.app._mutation import PersonNotFoundError, RecordNotFoundError, transactional, unit_of_work_for
 from people_context.app.imports.models import ImportPipelineError
 from people_context.app.merge.plan import MergePlan, plan_merge
 from people_context.app.merge.writer import MergeStores, MergeWriter
@@ -79,6 +79,7 @@ class ImportMergeBundle:
         applied = {"forgotten": 0, "updated": 0, "linked": 0}
 
         first = plan_merge(document, links.all_links(), writer.local())
+        forgotten: set[tuple[str, str]] = set()
         for forget in first.forgets:
             marker = forget.marker
             links.add_forget_marker(
@@ -90,10 +91,16 @@ class ImportMergeBundle:
                     self._stores.clock.now(),
                 )
             )
-            if forget.local_id is None:
+            if forget.local_id is None or (marker.entity_type, forget.local_id) in forgotten:
                 continue
+            # One record can be named by several markers (its id here and its id there), and a
+            # person forget already took that person's records with it.
+            forgotten.add((marker.entity_type, forget.local_id))
             target = forget.local_id if marker.scope == "person" else f"{marker.entity_type}:{forget.local_id}"
-            self._forget.execute(target, marker.scope, source=writer.source)
+            try:
+                self._forget.execute(target, marker.scope, source=writer.source)
+            except (PersonNotFoundError, RecordNotFoundError, LookupError):
+                continue
             applied["forgotten"] += 1
         for absorbed, surviving in first.relinks:
             self._relink(peer, absorbed, surviving)
@@ -139,7 +146,11 @@ class ImportMergeBundle:
         linked = updated = 0
         for record in plan.records:
             row = record.row
-            if record.action == "skip" and record.write_link and record.local_id is not None:
+            if record.action == "absorb" and record.local_id is not None:
+                writer.absorb_person(record.local_id, row.row)
+                writer.link(row.entity_type, row.id, record.local_id, "linked", row.hash)
+                linked += 1
+            elif record.action == "skip" and record.write_link and record.local_id is not None:
                 writer.link(row.entity_type, row.id, record.local_id, "linked", row.hash)
                 linked += 1
             elif record.action == "auto_update" and record.local_id is not None:

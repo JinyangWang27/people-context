@@ -27,7 +27,7 @@ from people_context.domain.merge_identity import IdentitySuggestion, PersonFacts
 from people_context.domain.shared import normalize_name
 from people_context.ports.merge_links import ForgetMarker, MergeLink, MergeSource
 
-RecordAction = Literal["new", "skip", "auto_update", "conflict", "dropped"]
+RecordAction = Literal["new", "skip", "absorb", "auto_update", "conflict", "dropped"]
 LinkReason = Literal["linked", "echo", "origin", "shared_id", "name", "declined"]
 
 _PENDING = "\0pending"
@@ -218,11 +218,15 @@ def _plan_row(
     write_link = link is None or link.remote_hash != row.hash or (agree and link.local_hash != local_hash)
     if agree:
         return PlannedRecord(row, "skip", local_id, translated, link_reason=reason, write_link=write_link)
+    if link is None and entity_type == "person":
+        # Known by shared ancestry but never linked: take the other side's names as aliases, as a
+        # confirmed match would, and start the baseline here rather than renaming anyone.
+        return PlannedRecord(row, "absorb", local_id, translated, link_reason=reason, write_link=True)
     remote_changed = link is None or link.remote_hash != row.hash
     local_changed = link is None or link.local_hash != local_hash
     if not remote_changed:
         return PlannedRecord(row, "skip", local_id, translated, link_reason=reason)
-    if local_changed or (entity_type == "person" and _renames(translated, local, local_id)):
+    if local_changed:
         return PlannedRecord(row, "conflict", local_id, translated, link_reason=reason)
     return PlannedRecord(row, "auto_update", local_id, translated, link_reason=reason)
 
@@ -253,13 +257,6 @@ def _known_locally(
         if named is not None:
             return named, "name", None
     return None, None, None
-
-
-def _renames(translated: Mapping[str, Any], local: LocalState, local_id: str) -> bool:
-    current = next((person for person in local.people if person.id == local_id), None)
-    return current is not None and normalize_name(current.canonical_name) != normalize_name(
-        translated["canonical_name"]
-    )
 
 
 def _interaction_note(row: MergeRow, resolved: Mapping[tuple[str, str], str | None], local: LocalState) -> str | None:

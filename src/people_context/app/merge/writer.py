@@ -181,9 +181,14 @@ class MergeWriter:
             current = self._s.people.get(local_id)
             if current is None:
                 return
+            # A merge never renames anyone: the other side's name becomes an alias here.
+            incoming = list(data.get("aliases", []))
+            if normalize_name(data["canonical_name"]) != normalize_name(current.canonical_name):
+                incoming.append({"value": data["canonical_name"], "kind": "other", "lang": None, "script": None})
+            data["canonical_name"] = current.canonical_name
             data["is_self"] = current.is_self
             data["created_at"] = current.created_at
-            data["aliases"] = _union_aliases(current.aliases, data.get("aliases", []))
+            data["aliases"] = _union_aliases(current.aliases, incoming)
         if entity_type == "relationship":
             data = self._normalized_relationship(data)
         current_record = (

@@ -165,11 +165,11 @@ def test_changes_on_both_sides_are_a_conflict() -> None:
     assert ("fact", "FF", "conflict") in _actions(plan)
 
 
-def test_a_canonical_name_change_is_always_a_conflict() -> None:
+def test_a_remote_rename_is_an_update_that_keeps_the_local_name() -> None:
     local = _person("L1", "Xing Lin")
     links = [MergeLink(PEER, "person", "F1", "L1", "linked", None, "old", content_hash("person", local))]
     plan = plan_merge(_doc(build_row("person", _person("F1", "Lin Xing"))), links, _local(local))
-    assert _actions(plan) == [("person", "F1", "conflict")]
+    assert _actions(plan) == [("person", "F1", "auto_update")]
 
 
 def test_an_echoed_row_maps_back_to_its_own_local_record() -> None:
