@@ -38,6 +38,7 @@ from people_context.adapters.sqlite.group_store import SqliteGroupStore
 from people_context.adapters.sqlite.hlc import SqliteHybridLogicalClock
 from people_context.adapters.sqlite.import_staging import SqliteImportStagingStore
 from people_context.adapters.sqlite.insights_reader import SqliteRecencyReader
+from people_context.adapters.sqlite.merge_links import SqliteMergeLinkStore
 from people_context.adapters.sqlite.merge_store import SqliteMergeStore
 from people_context.adapters.sqlite.organization_store import SqliteOrganizationStore
 from people_context.adapters.sqlite.preferences_store import SqlitePreferencesStore
@@ -232,6 +233,7 @@ class ApplicationRuntime:
     forget_store: SqliteForgetStore | IndexingForgetStore
     export_reader: SqliteExportReader
     bundle_reader: SqliteBundleReader
+    merge_links: SqliteMergeLinkStore
     bootstrap_restorer: SqliteBootstrapRestorer
     vault_reader: SqliteVaultReader
     import_staging: SqliteImportStagingStore
@@ -294,6 +296,7 @@ def build_runtime(
     changelog = SqliteChangelog(conn)
     export_reader = SqliteExportReader(conn)
     bundle_reader = SqliteBundleReader(conn)
+    merge_links = SqliteMergeLinkStore(conn)
     bootstrap_restorer = SqliteBootstrapRestorer(conn, repo, SqliteHybridLogicalClock(conn))
     vault_reader = SqliteVaultReader(conn, runtime_clock)
     import_staging = SqliteImportStagingStore(conn)
@@ -396,9 +399,9 @@ def build_runtime(
         set_communication_philosophy=SetCommunicationPhilosophy(preferences, audit, runtime_clock),
         get_communication_guidance=get_communication_guidance,
         list_reminders=list_reminders,
-        merge_people=MergePeople(repo, merge_store, runtime_clock, audit),
+        merge_people=MergePeople(repo, merge_store, runtime_clock, audit, merge_links),
         preview_forget=PreviewForget(repo, forget_store),
-        forget=Forget(repo, forget_store, runtime_clock, audit),
+        forget=Forget(repo, forget_store, runtime_clock, audit, merge_links),
         compose_person_brief=ComposePersonBrief(
             get_person_context,
             get_communication_guidance,
@@ -478,6 +481,7 @@ def build_runtime(
         forget_store=forget_store,
         export_reader=export_reader,
         bundle_reader=bundle_reader,
+        merge_links=merge_links,
         bootstrap_restorer=bootstrap_restorer,
         vault_reader=vault_reader,
         import_staging=import_staging,

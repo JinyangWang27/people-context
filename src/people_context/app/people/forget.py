@@ -16,6 +16,7 @@ from people_context.ports.audit_log import AuditLog
 from people_context.ports.clock import Clock
 from people_context.ports.forget import ForgetPreviewStore, ForgetStore
 from people_context.ports.lifecycle import ForgetStoreResult, LifecycleTargetNotFoundError
+from people_context.ports.merge_links import ForgetMarker, MergeLinkStore
 from people_context.ports.repository import PersonReader
 
 _RECORD_TYPES = {
@@ -58,11 +59,13 @@ class Forget:
         lifecycle: ForgetStore,
         clock: Clock,
         audit: AuditLog,
+        links: MergeLinkStore | None = None,
     ) -> None:
         self._people = people
         self._lifecycle = lifecycle
         self._clock = clock
         self._audit = audit
+        self._links = links
         self._uow = unit_of_work_for(lifecycle, self._audit)
 
     @transactional
@@ -73,6 +76,7 @@ class Forget:
                 raise PersonNotFoundError(target)
             store_result = self._lifecycle.forget_person(target)
             self._record_audit(scope, "person", target, target, store_result, source)
+            self._propagate("person", "person", target, store_result)
             return ForgetResult(scope=scope, target=target, deleted=store_result.deleted)
         if scope != "record":
             raise ForgetError("invalid_scope", "scope must be 'person' or 'record'", scope=scope)
@@ -82,7 +86,33 @@ class Forget:
         except LifecycleTargetNotFoundError:
             raise RecordNotFoundError(entity_type, entity_id) from None
         self._record_audit(scope, entity_type, entity_id, target, store_result, source)
+        self._propagate("record", entity_type, entity_id, store_result)
         return ForgetResult(scope=scope, target=target, deleted=store_result.deleted)
+
+    def _propagate(self, scope: str, target_type: str, target_id: str, store_result: ForgetStoreResult) -> None:
+        """Leave forget markers for merge peers and drop the links to what no longer exists.
+
+        The target is marked under this database's own id, and every link that brought a deleted
+        record here is marked under its peer's id, so the forget reaches whichever database minted
+        the record and a later merge cannot bring it back.
+        """
+        if self._links is None:
+            return
+        now = self._clock.now()
+        own = self._links.dataset_id()
+        self._links.add_forget_marker(ForgetMarker(own, target_type, target_id, scope, now))  # type: ignore[arg-type]
+        removed = [(entity.entity_type, entity.entity_id) for entity in store_result.affected_entities]
+        if (target_type, target_id) not in removed:
+            removed.append((target_type, target_id))
+        for entity_type, entity_id in removed:
+            for link in self._links.links_to_local(entity_id):
+                if link.entity_type != entity_type or link.decision not in ("linked", "created"):
+                    continue
+                marker_scope = scope if (entity_type, entity_id) == (target_type, target_id) else "record"
+                self._links.add_forget_marker(
+                    ForgetMarker(link.peer_dataset_id, link.entity_type, link.foreign_id, marker_scope, now)  # type: ignore[arg-type]
+                )
+        self._links.delete_links_to_local([entity_id for _, entity_id in removed])
 
     @staticmethod
     def _parse_record_target(target: str) -> tuple[str, str]:
