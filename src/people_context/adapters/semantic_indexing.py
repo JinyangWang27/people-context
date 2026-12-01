@@ -105,6 +105,9 @@ class IndexingRecordStore:
     def find_affiliation(self, person_id: str, org_id: str, role: str, period: TenurePeriod) -> Affiliation | None:
         return self._delegate.find_affiliation(person_id, org_id, role, period)
 
+    def list_role_affiliations(self, person_id: str, org_id: str, role: str) -> list[Affiliation]:
+        return self._delegate.list_role_affiliations(person_id, org_id, role)
+
     def save_education(self, education: Education) -> None:
         self._delegate.save_education(education)
 

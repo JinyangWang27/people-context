@@ -119,6 +119,17 @@ class SqliteRecordStore:
         ).fetchone()
         return _affiliation(row, self._participant_ids) if row is not None else None
 
+    def list_role_affiliations(self, person_id: str, org_id: str, role: str) -> list[Affiliation]:
+        rows = self._conn.execute(
+            """
+            SELECT * FROM affiliations
+            WHERE person_id = ? AND org_id = ? AND role = ?
+            ORDER BY created_at, id
+            """,
+            (person_id, org_id, role),
+        ).fetchall()
+        return [_affiliation(row, self._participant_ids) for row in rows]
+
     def save_education(self, education: Education) -> None:
         self._upsert(
             "education",

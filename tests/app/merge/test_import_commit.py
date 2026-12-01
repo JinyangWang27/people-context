@@ -13,6 +13,7 @@ from people_context.app.groups.commands import AddGroupMembershipInput, CreateGr
 from people_context.app.imports.models import ImportPipelineError
 from people_context.app.people import RememberPersonInput
 from people_context.app.people.remember import AliasInput
+from people_context.app.records.affiliations import SetAffiliationInput
 from people_context.app.records.corrections import CorrectRecordInput
 from people_context.app.records.facts import RecordFactInput
 from people_context.app.records.observations import RecordObservationInput
@@ -212,6 +213,49 @@ def test_a_round_trip_does_not_duplicate_anything(pair: Pair) -> None:
     _commit_all(pair.b, back.batch_id)
     assert _people(pair.b) == ["Xing Lin"]
     assert _facts(pair.b) == ["GSOC developer", "Keycloak themes"]
+
+
+def _affiliate(
+    runtime: ApplicationRuntime, person_id: str, role: str, valid_from: str | None = None, valid_to: str | None = None
+) -> None:
+    runtime.use_cases.set_affiliation.execute(
+        SetAffiliationInput(person_id=person_id, org="Presight", role=role, valid_from=valid_from, valid_to=valid_to)
+    )
+
+
+def _affiliations(runtime: ApplicationRuntime) -> list[str]:
+    return sorted(row["role"] for row in runtime.conn.execute("SELECT role FROM affiliations").fetchall())
+
+
+@pytest.mark.parametrize(("source", "target"), [("b", "a"), ("a", "b")])
+def test_an_undated_affiliation_links_to_the_same_dated_role_instead_of_duplicating(
+    pair: Pair, source: str, target: str
+) -> None:
+    _affiliate(pair.a, _person(pair.a, "Atif", "atif@presight.ai"), "Data Scientist", "2026-02")
+    _affiliate(pair.b, _person(pair.b, "Atif", "atif@presight.ai"), "Data Scientist")
+    into = getattr(pair, target)
+
+    _commit_all(into, pair.merge(getattr(pair, source), into).batch_id)
+
+    assert _affiliations(into) == ["Data Scientist"]
+
+
+def test_a_different_role_or_a_separate_tenure_still_adds_an_affiliation(pair: Pair) -> None:
+    atif_a = _person(pair.a, "Atif", "atif@presight.ai")
+    _affiliate(pair.a, atif_a, "Data Scientist", "2026-02")
+    _affiliate(pair.a, atif_a, "Data Engineer", "2020-01", "2021-12")
+    atif_b = _person(pair.b, "Atif", "atif@presight.ai")
+    _affiliate(pair.b, atif_b, "Senior Manager - AI")
+    _affiliate(pair.b, atif_b, "Data Engineer", "2024-01", "2025-06")
+
+    _commit_all(pair.a, pair.merge(pair.b, pair.a).batch_id)
+
+    assert _affiliations(pair.a) == [
+        "Data Engineer",
+        "Data Engineer",
+        "Data Scientist",
+        "Senior Manager - AI",
+    ]
 
 
 def test_a_forget_on_the_other_side_removes_the_linked_person_and_stays_forgotten(pair: Pair) -> None:
