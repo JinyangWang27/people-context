@@ -221,12 +221,12 @@ def register(mcp: MCPServer, deps: RuntimeUseCases) -> None:
     ) -> dict[str, Any]:
         """Record one thing the user stated directly about one person, in a single call.
 
-        `person` is the name as said; a new person is created only when nobody matches. `org`/`role` record an
-        affiliation. `relationship` (e.g. `manager_of`, `friend_of`) is from the user's point of view, or from
-        `subject`, an existing person who is never created: `person="Pu", subject="Dmitrii",
-        relationship="reports_to"` means Dmitrii reports to Pu. `note` is recorded as a `fact`, `trait`, or
-        `interaction`; `kind="auto"` picks by keyword. Pass `occurred_at` for an earlier interaction, or the
-        note is refused rather than dated today.
+        `person` is the name as said, or a person id; a new person is created only when no name matches.
+        `org`/`role` record an affiliation. `relationship` (e.g. `manager_of`, `friend_of`) is from the user's
+        point of view, or from `subject`, an existing person who is never created: `person="Pu",
+        subject="Dmitrii", relationship="reports_to"` means Dmitrii reports to Pu. `note` is recorded as a
+        `fact`, `trait`, or `interaction`; `kind="auto"` picks by keyword. Pass `occurred_at` for an earlier
+        interaction, or the note is refused rather than dated today.
 
         `status: ambiguous` or `unconfirmed` returns candidates and records nothing: ask, then call again with
         the exact name. Material extracted from a transcript goes through `stage_candidates` instead.
