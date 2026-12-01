@@ -5,6 +5,14 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.2](https://github.com/JinyangWang27/people-context/compare/v1.6.1...v1.6.2) (2026-12-01)
+
+
+### Bug Fixes
+
+* link an overlapping affiliation in merge instead of duplicating it ([#287](https://github.com/JinyangWang27/people-context/issues/287)) ([fee32b4](https://github.com/JinyangWang27/people-context/commit/fee32b4cf856f4ba037ffed87b56a5114ad8a4da))
+* resolve a person id in remember instead of creating a person named after it ([#285](https://github.com/JinyangWang27/people-context/issues/285)) ([6889e47](https://github.com/JinyangWang27/people-context/commit/6889e47b90aab2fe0ef9daf710f7ad0ebe68f770))
+
 ## [1.6.1](https://github.com/JinyangWang27/people-context/compare/v1.6.0...v1.6.1) (2026-11-30)
 
 
