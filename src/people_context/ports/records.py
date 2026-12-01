@@ -43,6 +43,10 @@ class RecordWriter(Protocol):
         """Return the earliest stored affiliation identical in person, organization, role, and period."""
         ...
 
+    def list_role_affiliations(self, person_id: str, org_id: str, role: str) -> list[Affiliation]:
+        """Return every stored affiliation for this person, organization, and role, earliest first."""
+        ...
+
     def save_education(self, education: Education) -> None: ...
 
     def find_education(

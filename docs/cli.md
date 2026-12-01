@@ -1104,7 +1104,7 @@ Everything else becomes one review batch, reviewed with `import review`, `import
 | Row | Accept | Reject |
 |---|---|---|
 | a person seen for the first time | link to `matched_person_id`, or create a new person when it is empty | remember the suggested people as different people |
-| a new record | create it (after its people are settled), or link an identical affiliation, education row or relationship | do not propose it again unless it changes |
+| a new record | create it (after its people are settled), or link it to the one already here: an identical education row, or an affiliation or relationship with the same role or type whose period overlaps (an undated one overlaps any) | do not propose it again unless it changes |
 | a record changed on both sides | take the other side's version | keep this side's version |
 | a record gone from the other side | remove it here | keep it and stop proposing the removal |
 | two people the other side merged | merge them here | keep them apart |

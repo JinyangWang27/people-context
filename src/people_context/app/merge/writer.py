@@ -251,12 +251,21 @@ class MergeWriter:
         self._audit("update", "person", updated)
 
     def existing_duplicate(self, entity_type: str, translated: Mapping[str, Any]) -> str | None:
-        """Return a local record that already asserts exactly this, so it is linked, not duplicated."""
+        """Return a local record that already asserts this, so it is linked, not duplicated.
+
+        An affiliation, like a relationship, is the same assertion when its role matches and its period overlaps:
+        one side often records a role without the dates the other side knows. An identical row wins over an
+        overlapping one; a separate, non-overlapping tenure in the same role stays its own row.
+        """
         if entity_type == "affiliation":
             period = TenurePeriod.model_validate(translated["period"])
-            found = self._s.records.find_affiliation(
-                translated["person_id"], translated["org_id"], translated["role"], period
-            )
+            key = (translated["person_id"], translated["org_id"], translated["role"])
+            found = self._s.records.find_affiliation(*key, period)
+            if found is None:
+                found = next(
+                    (row for row in self._s.records.list_role_affiliations(*key) if row.period.overlaps(period)),
+                    None,
+                )
             return found.id if found is not None else None
         if entity_type == "education":
             period = TenurePeriod.model_validate(translated["period"])

@@ -483,6 +483,14 @@ class FakeRecordStore:
         ]
         return min(matches, key=lambda record: (record.created_at, record.id), default=None)
 
+    def list_role_affiliations(self, person_id: str, org_id: str, role: str) -> list[Affiliation]:
+        matches = [
+            record
+            for (kind, _), record in self.records.items()
+            if kind == "affiliation" and (record.person_id, record.org_id, record.role) == (person_id, org_id, role)
+        ]
+        return sorted(matches, key=lambda record: (record.created_at, record.id))
+
     def save_education(self, education: Education) -> None:
         self.records[("education", education.id)] = education
 
