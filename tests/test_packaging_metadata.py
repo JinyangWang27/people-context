@@ -9,7 +9,7 @@ from people_context import __version__ as package_version
 from tests.test_registry_metadata import registry_package
 
 ROOT = Path(__file__).parents[1]
-PRIMARY_RELEASE_VERSION = "1.6.1"  # x-release-please-version
+PRIMARY_RELEASE_VERSION = "1.6.2"  # x-release-please-version
 #: The OpenClaw package versions independently (docs/compatibility.md); the Claude Code and Codex plugins
 #: track the primary release.
 INTEGRATION_RELEASE_VERSION = "0.2.0"
