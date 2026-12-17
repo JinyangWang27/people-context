@@ -35,3 +35,6 @@ mcp-publisher_*.tar.gz
 
 # Playwright MCP screenshots and snapshots
 .playwright-mcp/
+
+# Local planning notes (superpowers plans and specs); never published
+docs/superpowers/
