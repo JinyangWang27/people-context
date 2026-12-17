@@ -38,7 +38,7 @@ def _person(runtime: ApplicationRuntime, name: str) -> str:
 
 
 def test_export_carries_every_live_row_with_a_valid_hash(runtime: ApplicationRuntime) -> None:
-    person = _person(runtime, "Xing Lin")
+    person = _person(runtime, "Wen Li")
     runtime.use_cases.record_fact.execute(RecordFactInput(person_id=person, predicate="role", value="SRE"))
     document = runtime.use_cases.export_merge_bundle.execute()
 
@@ -50,7 +50,7 @@ def test_export_carries_every_live_row_with_a_valid_hash(runtime: ApplicationRun
 
 
 def test_soft_deleted_people_and_their_records_are_not_exported(runtime: ApplicationRuntime) -> None:
-    kept, gone = _person(runtime, "Xing Lin"), _person(runtime, "Hiba")
+    kept, gone = _person(runtime, "Wen Li"), _person(runtime, "Hana")
     runtime.use_cases.record_fact.execute(RecordFactInput(person_id=gone, predicate="role", value="Dev"))
     runtime.conn.execute("UPDATE persons SET deleted_at = ? WHERE id = ?", (_NOW.isoformat(), gone))
     runtime.conn.commit()
@@ -62,7 +62,7 @@ def test_soft_deleted_people_and_their_records_are_not_exported(runtime: Applica
 
 
 def test_a_row_that_came_from_a_peer_carries_its_origin(runtime: ApplicationRuntime) -> None:
-    person = _person(runtime, "Xing Lin")
+    person = _person(runtime, "Wen Li")
     runtime.merge_links.upsert_link(MergeLink("AAA", "person", "A1", person, "linked"))
     runtime.merge_links.upsert_link(MergeLink("PEER", "person", "F1", person, "created", is_origin=True))
 
@@ -73,14 +73,14 @@ def test_a_row_that_came_from_a_peer_carries_its_origin(runtime: ApplicationRunt
 
 
 def test_a_row_only_echoed_by_a_peer_carries_no_origin(runtime: ApplicationRuntime) -> None:
-    person = _person(runtime, "Xing Lin")
+    person = _person(runtime, "Wen Li")
     runtime.merge_links.upsert_link(MergeLink("PEER", "person", "F1", person, "linked"))
 
     assert runtime.use_cases.export_merge_bundle.execute().rows_of("person")[0].origin is None
 
 
 def test_export_is_byte_identical_for_one_state_and_clock(runtime: ApplicationRuntime) -> None:
-    _person(runtime, "Xing Lin")
+    _person(runtime, "Wen Li")
     first = render_merge_bundle_json(runtime.use_cases.export_merge_bundle.execute())
     assert render_merge_bundle_json(runtime.use_cases.export_merge_bundle.execute()) == first
 
@@ -88,7 +88,7 @@ def test_export_is_byte_identical_for_one_state_and_clock(runtime: ApplicationRu
 def test_cli_merge_export_writes_an_owner_only_file_and_warns(tmp_path: Path, capsys: pytest.CaptureFixture) -> None:
     db, out = tmp_path / "a.db", tmp_path / "out"
     seeded = build_runtime(db)
-    _person(seeded, "Xing Lin")
+    _person(seeded, "Wen Li")
     seeded.close()
 
     assert main(["--db", str(db), "merge", "export", "--output", str(out)]) == 0

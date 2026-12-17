@@ -20,7 +20,7 @@ from people_context.domain.merge_bundle import (
 _PROVENANCE = {"source": "cli", "session": None, "stated_by": None}
 
 
-def _person(person_id: str = "P1", name: str = "Xing Lin") -> dict[str, Any]:
+def _person(person_id: str = "P1", name: str = "Wen Li") -> dict[str, Any]:
     return {
         "id": person_id,
         "canonical_name": name,
@@ -30,7 +30,7 @@ def _person(person_id: str = "P1", name: str = "Xing Lin") -> dict[str, Any]:
         "family_name_first": False,
         "is_self": False,
         "summary": None,
-        "aliases": [{"id": "A1", "value": "xing.lin@example.com", "kind": "handle", "lang": None, "script": None}],
+        "aliases": [{"id": "A1", "value": "wen.lin@example.com", "kind": "handle", "lang": None, "script": None}],
         "created_at": "2026-01-01T00:00:00Z",
         "updated_at": "2026-01-01T00:00:00Z",
         "deleted_at": None,
@@ -93,7 +93,7 @@ def test_a_valid_document_parses() -> None:
 
 def test_a_row_must_match_its_entity_types_strict_shape() -> None:
     row = build_row("fact", _fact()).model_dump(mode="json")
-    row["row"]["secret_extra"] = "Hiba's diagnosis"
+    row["row"]["secret_extra"] = "Hana's diagnosis"
     payload = _document([build_row("person", _person()).model_dump(mode="json"), row])
     with pytest.raises(InvalidMergeBundleError) as caught:
         _parse(payload)

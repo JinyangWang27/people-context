@@ -39,7 +39,7 @@ _EVENT_TIMES = [
 @pytest.fixture
 def source(tmp_path: Path) -> Iterator[ApplicationRuntime]:
     runtime = build_runtime(tmp_path / "source.db")
-    person = runtime.use_cases.remember_person.execute(RememberPersonInput(name="Xing Lin")).person.id
+    person = runtime.use_cases.remember_person.execute(RememberPersonInput(name="Wen Li")).person.id
     runtime.use_cases.record_observation.execute(
         RecordObservationInput(person_id=person, text="Prefers mornings", observed_at="2025-06-05")
     )
@@ -110,7 +110,7 @@ def test_a_database_holding_floating_event_times_can_receive_a_merge(
     source: ApplicationRuntime, target: ApplicationRuntime
 ) -> None:
     """The reported failure: the receiving side's own floating rows broke planning."""
-    target.use_cases.remember_person.execute(RememberPersonInput(name="Hiba"))
+    target.use_cases.remember_person.execute(RememberPersonInput(name="Hana"))
 
     result = _merge(target, source)
 

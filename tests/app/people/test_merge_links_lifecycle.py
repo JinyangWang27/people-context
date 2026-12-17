@@ -29,7 +29,7 @@ def _fact(runtime: ApplicationRuntime, person_id: str, value: str = "SRE") -> st
 
 
 def test_merging_people_repoints_their_links_and_records_a_redirect(runtime: ApplicationRuntime) -> None:
-    primary, duplicate = _person(runtime, "Xing Lin"), _person(runtime, "Lin Xing")
+    primary, duplicate = _person(runtime, "Wen Li"), _person(runtime, "Li Wen")
     runtime.merge_links.upsert_link(MergeLink("PEER", "person", "F1", duplicate, "linked"))
 
     runtime.use_cases.merge_people.execute(primary, duplicate)
@@ -44,7 +44,7 @@ def test_merging_people_repoints_their_links_and_records_a_redirect(runtime: App
 def test_forgetting_a_person_deletes_their_links_and_leaves_markers_for_own_and_peer_ids(
     runtime: ApplicationRuntime,
 ) -> None:
-    person = _person(runtime, "Hiba")
+    person = _person(runtime, "Hana")
     fact = _fact(runtime, person)
     runtime.merge_links.upsert_link(MergeLink("PEER", "person", "F1", person, "created"))
     runtime.merge_links.upsert_link(MergeLink("PEER", "fact", "F2", fact, "created"))
@@ -62,7 +62,7 @@ def test_forgetting_a_person_deletes_their_links_and_leaves_markers_for_own_and_
 
 
 def test_forgetting_one_record_removes_only_that_records_link(runtime: ApplicationRuntime) -> None:
-    person = _person(runtime, "Hiba")
+    person = _person(runtime, "Hana")
     kept, gone = _fact(runtime, person, "SRE"), _fact(runtime, person, "Lead")
     runtime.merge_links.upsert_link(MergeLink("PEER", "fact", "K", kept, "created"))
     runtime.merge_links.upsert_link(MergeLink("PEER", "fact", "G", gone, "created"))
@@ -75,7 +75,7 @@ def test_forgetting_one_record_removes_only_that_records_link(runtime: Applicati
 
 
 def test_a_failed_merge_leaves_links_untouched(runtime: ApplicationRuntime, monkeypatch: pytest.MonkeyPatch) -> None:
-    primary, duplicate = _person(runtime, "Xing Lin"), _person(runtime, "Lin Xing")
+    primary, duplicate = _person(runtime, "Wen Li"), _person(runtime, "Li Wen")
     runtime.merge_links.upsert_link(MergeLink("PEER", "person", "F1", duplicate, "linked"))
 
     def _boom(*_args: object) -> None:

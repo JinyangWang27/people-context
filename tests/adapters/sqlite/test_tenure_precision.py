@@ -124,7 +124,7 @@ def test_education_stated_in_years_is_kept_as_years(runtime: ApplicationRuntime)
 
 def test_person_context_reports_a_current_role_with_its_precision(runtime: ApplicationRuntime) -> None:
     alice = _person(runtime)
-    _role(runtime, alice, org="Presight", role="Head of BU", valid_from="2026-06")
+    _role(runtime, alice, org="Globex", role="Head of BU", valid_from="2026-06")
 
     [current] = runtime.use_cases.get_person_context.execute(alice).affiliations
     period = current.affiliation.period
@@ -177,7 +177,7 @@ def test_the_timeline_and_brief_render_a_year_as_a_year(runtime: ApplicationRunt
 
 def test_the_vault_renders_a_current_role_to_its_stated_month(runtime: ApplicationRuntime, tmp_path: Path) -> None:
     alice = _person(runtime)
-    _role(runtime, alice, org="Presight", role="Head of BU", valid_from="2026-06")
+    _role(runtime, alice, org="Globex", role="Head of BU", valid_from="2026-06")
 
     snapshot = SqliteVaultReader(runtime.conn, _Clock()).read_vault()
     FileSystemVaultWriter().write_vault(tmp_path / "vault", snapshot)

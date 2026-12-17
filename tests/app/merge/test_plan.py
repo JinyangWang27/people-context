@@ -20,7 +20,7 @@ PEER, ME = "PEER", "ME"
 _PROVENANCE = {"source": "cli", "session": None, "stated_by": None}
 
 
-def _person(person_id: str, name: str = "Xing Lin", *handles: str, is_self: bool = False) -> dict[str, Any]:
+def _person(person_id: str, name: str = "Wen Li", *handles: str, is_self: bool = False) -> dict[str, Any]:
     return {
         "id": person_id,
         "canonical_name": name,
@@ -105,7 +105,7 @@ def _actions(plan: Any) -> list[tuple[str, str, str]]:
 
 def test_first_contact_people_go_to_review_with_suggestions() -> None:
     plan = plan_merge(
-        _doc(build_row("person", _person("F1", "Xing Lin", "x@p.ai"))), [], _local(_person("L1", "Xing Lin", "x@p.ai"))
+        _doc(build_row("person", _person("F1", "Wen Li", "w@c.test"))), [], _local(_person("L1", "Wen Li", "w@c.test"))
     )
     assert [p.row.id for p in plan.people] == ["F1"]
     assert [(s.local_id, s.tier) for s in plan.people[0].suggestions] == [("L1", IdentityTier.STRONG)]
@@ -166,9 +166,9 @@ def test_changes_on_both_sides_are_a_conflict() -> None:
 
 
 def test_a_remote_rename_is_an_update_that_keeps_the_local_name() -> None:
-    local = _person("L1", "Xing Lin")
+    local = _person("L1", "Wen Li")
     links = [MergeLink(PEER, "person", "F1", "L1", "linked", None, "old", content_hash("person", local))]
-    plan = plan_merge(_doc(build_row("person", _person("F1", "Lin Xing"))), links, _local(local))
+    plan = plan_merge(_doc(build_row("person", _person("F1", "Li Wen"))), links, _local(local))
     assert _actions(plan) == [("person", "F1", "auto_update")]
 
 
@@ -236,7 +236,7 @@ def test_relationship_with_a_dropped_endpoint_is_dropped() -> None:
     plan = plan_merge(
         _doc(
             build_row("person", _person("F1")),
-            build_row("person", _person("F2", "Hiba")),
+            build_row("person", _person("F2", "Hana")),
             build_row("relationship", _relationship("R", "F1", "F2")),
         ),
         [],

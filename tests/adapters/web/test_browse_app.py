@@ -297,7 +297,7 @@ _FILTER_PEOPLE = r"""
 (async () => {
   const labelled = (name) => view.all().find((n) => (n.attrs || {})["aria-label"] === name);
   globalThis.peopleDoc = { people: [], next_cursor: "C1",
-    filters: { organizations: [{ id: "O1", name: "Presight" }], groups: [] } };
+    filters: { organizations: [{ id: "O1", name: "Globex" }], groups: [] } };
   await showPeople(null, []);
   const groupOffered = labelled("filter by group") !== undefined;
   view.all().find((n) => n.tag === "button" && n.textContent === "Next").listeners.click();
@@ -1153,7 +1153,7 @@ _CONTACT_IS_NOT_A_NAME = r"""
   const texts = (node) => node.all().map((n) => n.textContent || n.text).filter((t) => typeof t === "string" && t);
   const person = { id: "P", canonical_name: "Jordan Lee", aliases: ["Jordy", "jordan@example.com"],
     emails: ["jordan@example.com"], summary: null, is_self: false };
-  globalThis.peopleDoc = { people: [person], next_cursor: null, organization_names: { P: ["Acme", "Presight"] } };
+  globalThis.peopleDoc = { people: [person], next_cursor: null, organization_names: { P: ["Acme", "Globex"] } };
   await showPeople(null, []);
   const row = view.all().find((n) => n.tag === "tr" && texts(n).includes("Jordan Lee"));
   globalThis.personDoc = { person, disclosure: { context: "ordinary" }, affiliations: [], facts: [],
@@ -1176,7 +1176,7 @@ def test_email_addresses_are_shown_as_contact_rather_than_aliases(db_file: Path,
     assert "Jordy" in " ".join(outcome["aliases"])
     assert "jordan@example.com" in " ".join(outcome["contact"])
     # The people list has no contact column; the address appears only under Contact on the person view.
-    assert outcome["row"] == ["Jordan Lee", "Jordan Lee", "Acme, Presight", "Jordy"]
+    assert outcome["row"] == ["Jordan Lee", "Jordan Lee", "Acme, Globex", "Jordy"]
 
 
 def _run_page(db_file: Path, tmp_path: Path, scenario: str, *, language: str = "en") -> Any:
@@ -1915,23 +1915,23 @@ def test_the_person_view_adds_an_affiliation_through_set_affiliation(db_file: Pa
     with _client(db_file) as client:
         first = client.post(
             "/api/person/affiliation/add",
-            json={"person_id": person_id, "org": "Presight", "role": "engineer", "valid_from": "2026-09-01"},
+            json={"person_id": person_id, "org": "Globex", "role": "engineer", "valid_from": "2026-09-01"},
         )
         # Another role at the same organization, named differently cased: one organization, two roles.
         second = client.post(
-            "/api/person/affiliation/add", json={"person_id": person_id, "org": "PRESIGHT", "role": "lead"}
+            "/api/person/affiliation/add", json={"person_id": person_id, "org": "GLOBEX", "role": "lead"}
         )
         repeat = client.post(
             "/api/person/affiliation/add",
-            json={"person_id": person_id, "org": "Presight", "role": "engineer", "valid_from": "2026-09-01"},
+            json={"person_id": person_id, "org": "Globex", "role": "engineer", "valid_from": "2026-09-01"},
         )
         shown = client.get("/api/person", params={"id": person_id}).json()
 
     assert (first.status_code, second.status_code, repeat.status_code) == (200, 200, 200)
     assert repeat.json() == first.json()  # an exact repeat returns the stored row
     assert _affiliation_rows(db_file) == [
-        ("Presight", "engineer", "2026-09-01", None, "browser"),
-        ("Presight", "lead", None, None, "browser"),
+        ("Globex", "engineer", "2026-09-01", None, "browser"),
+        ("Globex", "lead", None, None, "browser"),
     ]
     assert sorted(a["affiliation"]["role"] for a in shown["affiliations"]) == ["engineer", "lead"]
 
@@ -1939,11 +1939,11 @@ def test_the_person_view_adds_an_affiliation_through_set_affiliation(db_file: Pa
 @pytest.mark.parametrize(
     ("body", "status", "expected"),
     [
-        ({"org": "Presight", "role": "x", "valid_from": "2026-10-01", "valid_to": "2026-09-01"}, 400, "invalid_period"),
-        ({"org": "Presight", "role": "  "}, 400, "invalid_request"),
-        ({"org": "Presight", "role": "x", "valid_from": "last spring"}, 400, "invalid_request"),
+        ({"org": "Globex", "role": "x", "valid_from": "2026-10-01", "valid_to": "2026-09-01"}, 400, "invalid_period"),
+        ({"org": "Globex", "role": "  "}, 400, "invalid_request"),
+        ({"org": "Globex", "role": "x", "valid_from": "last spring"}, 400, "invalid_request"),
         ({"org": "01ARZ3NDEKTSV4RRFFQ69G5FAV", "role": "x"}, 404, "unknown_organization"),
-        ({"org": "Presight", "role": "x", "extra": _SENTINEL}, 400, "invalid_request"),
+        ({"org": "Globex", "role": "x", "extra": _SENTINEL}, 400, "invalid_request"),
     ],
 )
 def test_affiliation_refusals_name_a_code_and_create_nothing(
@@ -2459,7 +2459,7 @@ _ADD_AN_AFFILIATION = r"""
     alias_kinds: [], alias_details: [], record_fields: {} };
   await showPerson("P", null, []);
   find("Add affiliation").listeners.click();
-  labelled("new affiliation organization").value = "Presight";
+  labelled("new affiliation organization").value = "Globex";
   find("Add").listeners.click();
   const blocked = posts.length;
   labelled("new affiliation role").value = " engineer ";
@@ -2478,7 +2478,7 @@ def test_the_affiliation_form_sends_trimmed_values_and_only_the_dates_given(db_f
         "posts": [
             [
                 "/api/person/affiliation/add",
-                {"person_id": "P", "org": "Presight", "role": "engineer", "valid_from": "2026-09-01"},
+                {"person_id": "P", "org": "Globex", "role": "engineer", "valid_from": "2026-09-01"},
             ]
         ],
     }

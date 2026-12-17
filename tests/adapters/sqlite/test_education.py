@@ -275,7 +275,7 @@ class TestImport:
             "valid_to": "2024-06-30",
             "stated_by": "LinkedIn",
         },
-        {"type": "affiliation", "person_ref": "alice", "org": "Presight", "role": "Data Scientist"},
+        {"type": "affiliation", "person_ref": "alice", "org": "Globex", "role": "Data Scientist"},
     ]
 
     def _stage(self, runtime: ApplicationRuntime) -> str:
@@ -299,7 +299,7 @@ class TestImport:
             "University of Edinburgh",
         )
         assert studied.education.provenance.stated_by == "LinkedIn"
-        assert [row.organization_name for row in context.affiliations] == ["Presight"]
+        assert [row.organization_name for row in context.affiliations] == ["Globex"]
         timeline = runtime.use_cases.get_person_timeline.execute(alice)
         [entry] = [entry for entry in timeline.entries if entry.entry_type == "education"]
         assert entry.source_session_id is not None

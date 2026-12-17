@@ -77,42 +77,42 @@ def _commit_all(runtime: ApplicationRuntime, batch_id: str) -> None:
 
 
 def test_first_import_stages_people_for_review_and_pre_ticks_strong_matches(pair: Pair) -> None:
-    _person(pair.a, "Xing Lin", "xing.lin@presight.ai")
-    xing_b = _person(pair.b, "Xing Lin", "xing.lin@presight.ai")
-    _fact(pair.b, xing_b, "GSOC developer")
-    _person(pair.b, "Hiba")
+    _person(pair.a, "Wen Li", "wen.li@example.com")
+    wen_b = _person(pair.b, "Wen Li", "wen.li@example.com")
+    _fact(pair.b, wen_b, "Atlas developer")
+    _person(pair.b, "Hana")
 
     result = pair.merge(pair.b, pair.a)
 
     assert result.staged["people"] == 2 and result.staged["strong"] == 1 and result.staged["records"] == 1
     rows = _rows(pair.a, result.batch_id)
-    xing = next(row for row in rows if row.candidate.get("name") == "Xing Lin")
-    assert xing.candidate["matched_person_id"] is not None
-    assert next(row for row in rows if row.candidate.get("name") == "Hiba").candidate["matched_person_id"] is None
+    wen = next(row for row in rows if row.candidate.get("name") == "Wen Li")
+    assert wen.candidate["matched_person_id"] is not None
+    assert next(row for row in rows if row.candidate.get("name") == "Hana").candidate["matched_person_id"] is None
 
 
 def test_committing_links_strong_matches_creates_new_people_and_their_records(pair: Pair) -> None:
-    _person(pair.a, "Xing Lin", "xing.lin@presight.ai")
-    xing_b = _person(pair.b, "Xing Lin", "xing.lin@presight.ai")
-    _fact(pair.b, xing_b, "GSOC developer")
-    _person(pair.b, "Hiba")
+    _person(pair.a, "Wen Li", "wen.li@example.com")
+    wen_b = _person(pair.b, "Wen Li", "wen.li@example.com")
+    _fact(pair.b, wen_b, "Atlas developer")
+    _person(pair.b, "Hana")
 
     _commit_all(pair.a, pair.merge(pair.b, pair.a).batch_id)
 
-    assert _people(pair.a) == ["Hiba", "Xing Lin"]
-    assert _facts(pair.a) == ["GSOC developer"]
+    assert _people(pair.a) == ["Hana", "Wen Li"]
+    assert _facts(pair.a) == ["Atlas developer"]
 
 
 def test_importing_the_same_bundle_twice_after_commit_changes_nothing(pair: Pair) -> None:
-    xing_b = _person(pair.b, "Xing Lin", "xing.lin@presight.ai")
-    _fact(pair.b, xing_b, "GSOC developer")
+    wen_b = _person(pair.b, "Wen Li", "wen.li@example.com")
+    _fact(pair.b, wen_b, "Atlas developer")
     _commit_all(pair.a, pair.merge(pair.b, pair.a).batch_id)
 
     again = pair.merge(pair.b, pair.a)
 
     assert again.batch_id is None
     assert again.applied == {"forgotten": 0, "updated": 0, "linked": 0}
-    assert _people(pair.a) == ["Xing Lin"] and _facts(pair.a) == ["GSOC developer"]
+    assert _people(pair.a) == ["Wen Li"] and _facts(pair.a) == ["Atlas developer"]
 
 
 def test_importing_your_own_bundle_is_refused(pair: Pair) -> None:
@@ -122,7 +122,7 @@ def test_importing_your_own_bundle_is_refused(pair: Pair) -> None:
 
 
 def test_a_second_import_while_a_batch_is_pending_is_refused_naming_it(pair: Pair) -> None:
-    _person(pair.b, "Hiba")
+    _person(pair.b, "Hana")
     first = pair.merge(pair.b, pair.a)
     with pytest.raises(ImportPipelineError) as caught:
         pair.merge(pair.b, pair.a)
@@ -135,49 +135,49 @@ def test_a_second_import_while_a_batch_is_pending_is_refused_naming_it(pair: Pai
 
 
 def test_a_remote_only_edit_applies_without_review_and_is_audited_as_merge(pair: Pair) -> None:
-    xing_b = _person(pair.b, "Xing Lin", "xing.lin@presight.ai")
-    fact_b = _fact(pair.b, xing_b, "GSOC developer")
+    wen_b = _person(pair.b, "Wen Li", "wen.li@example.com")
+    fact_b = _fact(pair.b, wen_b, "Atlas developer")
     _commit_all(pair.a, pair.merge(pair.b, pair.a).batch_id)
 
-    _correct(pair.b, fact_b, "GSOC lead")
+    _correct(pair.b, fact_b, "Atlas lead")
     result = pair.merge(pair.b, pair.a)
 
     assert result.batch_id is None and result.applied["updated"] == 1
-    assert _facts(pair.a) == ["GSOC lead"]
+    assert _facts(pair.a) == ["Atlas lead"]
     sources = {row["source"] for row in pair.a.conn.execute("SELECT source FROM audit_log WHERE op = 'update'")}
     assert f"merge:{pair.b.merge_links.dataset_id()}" in sources
 
 
 def test_edits_on_both_sides_become_a_conflict(pair: Pair) -> None:
-    xing_b = _person(pair.b, "Xing Lin", "xing.lin@presight.ai")
-    fact_b = _fact(pair.b, xing_b, "GSOC developer")
+    wen_b = _person(pair.b, "Wen Li", "wen.li@example.com")
+    fact_b = _fact(pair.b, wen_b, "Atlas developer")
     _commit_all(pair.a, pair.merge(pair.b, pair.a).batch_id)
     fact_a = pair.a.conn.execute("SELECT id FROM facts").fetchone()["id"]
 
-    _correct(pair.b, fact_b, "GSOC lead")
-    _correct(pair.a, fact_a, "GSOC manager")
+    _correct(pair.b, fact_b, "Atlas lead")
+    _correct(pair.a, fact_a, "Atlas manager")
     result = pair.merge(pair.b, pair.a)
 
     assert result.staged["conflicts"] == 1
     _commit_all(pair.a, result.batch_id)
-    assert _facts(pair.a) == ["GSOC lead"]
+    assert _facts(pair.a) == ["Atlas lead"]
 
 
 def test_a_withdrawn_person_is_not_proposed_again(pair: Pair) -> None:
-    _person(pair.a, "Hiba")
-    _person(pair.b, "Hiba")
+    _person(pair.a, "Hana")
+    _person(pair.b, "Hana")
     result = pair.merge(pair.b, pair.a)
-    hiba = next(row for row in _rows(pair.a, result.batch_id) if row.candidate["type"] == "merge_person")
+    hana = next(row for row in _rows(pair.a, result.batch_id) if row.candidate["type"] == "merge_person")
 
-    pair.a.use_cases.withdraw_staged_candidates.execute(result.batch_id, [hiba.id])
+    pair.a.use_cases.withdraw_staged_candidates.execute(result.batch_id, [hana.id])
 
     assert pair.merge(pair.b, pair.a).batch_id is None
-    assert _people(pair.a) == ["Hiba"]
+    assert _people(pair.a) == ["Hana"]
 
 
 def test_rejecting_a_person_rejects_their_records_so_the_batch_can_close(pair: Pair) -> None:
-    hiba = _person(pair.b, "Hiba")
-    _fact(pair.b, hiba, "GSOC developer")
+    hana = _person(pair.b, "Hana")
+    _fact(pair.b, hana, "Atlas developer")
     result = pair.merge(pair.b, pair.a)
     person = next(row for row in _rows(pair.a, result.batch_id) if row.candidate["type"] == "merge_person")
 
@@ -188,8 +188,8 @@ def test_rejecting_a_person_rejects_their_records_so_the_batch_can_close(pair: P
 
 
 def test_amending_a_match_links_to_the_chosen_person(pair: Pair) -> None:
-    local = _person(pair.a, "Xing Lin")
-    _person(pair.b, "Xing Lin")
+    local = _person(pair.a, "Wen Li")
+    _person(pair.b, "Wen Li")
     result = pair.merge(pair.b, pair.a)
     row = next(r for r in _rows(pair.a, result.batch_id) if r.candidate["type"] == "merge_person")
     assert row.candidate["suggestions"][0]["tier"] == "medium" and row.candidate["matched_person_id"] is None
@@ -197,29 +197,29 @@ def test_amending_a_match_links_to_the_chosen_person(pair: Pair) -> None:
     pair.a.use_cases.amend_staged_candidate.execute(result.batch_id, row.id, {"matched_person_id": local})
     _commit_all(pair.a, result.batch_id)
 
-    assert _people(pair.a) == ["Xing Lin"]
+    assert _people(pair.a) == ["Wen Li"]
 
 
 def test_a_round_trip_does_not_duplicate_anything(pair: Pair) -> None:
-    xing_b = _person(pair.b, "Xing Lin", "xing.lin@presight.ai")
-    _fact(pair.b, xing_b, "GSOC developer")
+    wen_b = _person(pair.b, "Wen Li", "wen.li@example.com")
+    _fact(pair.b, wen_b, "Atlas developer")
     _commit_all(pair.a, pair.merge(pair.b, pair.a).batch_id)
-    xing_a = pair.a.repo.list_people()[0].id
-    _fact(pair.a, xing_a, "Keycloak themes")
+    wen_a = pair.a.repo.list_people()[0].id
+    _fact(pair.a, wen_a, "Portal themes")
 
     back = pair.merge(pair.a, pair.b)
 
     assert back.staged["people"] == 0
     _commit_all(pair.b, back.batch_id)
-    assert _people(pair.b) == ["Xing Lin"]
-    assert _facts(pair.b) == ["GSOC developer", "Keycloak themes"]
+    assert _people(pair.b) == ["Wen Li"]
+    assert _facts(pair.b) == ["Atlas developer", "Portal themes"]
 
 
 def _affiliate(
     runtime: ApplicationRuntime, person_id: str, role: str, valid_from: str | None = None, valid_to: str | None = None
 ) -> None:
     runtime.use_cases.set_affiliation.execute(
-        SetAffiliationInput(person_id=person_id, org="Presight", role=role, valid_from=valid_from, valid_to=valid_to)
+        SetAffiliationInput(person_id=person_id, org="Globex", role=role, valid_from=valid_from, valid_to=valid_to)
     )
 
 
@@ -231,8 +231,8 @@ def _affiliations(runtime: ApplicationRuntime) -> list[str]:
 def test_an_undated_affiliation_links_to_the_same_dated_role_instead_of_duplicating(
     pair: Pair, source: str, target: str
 ) -> None:
-    _affiliate(pair.a, _person(pair.a, "Atif", "atif@presight.ai"), "Data Scientist", "2026-02")
-    _affiliate(pair.b, _person(pair.b, "Atif", "atif@presight.ai"), "Data Scientist")
+    _affiliate(pair.a, _person(pair.a, "Amir", "amir@example.com"), "Data Scientist", "2026-02")
+    _affiliate(pair.b, _person(pair.b, "Amir", "amir@example.com"), "Data Scientist")
     into = getattr(pair, target)
 
     _commit_all(into, pair.merge(getattr(pair, source), into).batch_id)
@@ -241,12 +241,12 @@ def test_an_undated_affiliation_links_to_the_same_dated_role_instead_of_duplicat
 
 
 def test_a_different_role_or_a_separate_tenure_still_adds_an_affiliation(pair: Pair) -> None:
-    atif_a = _person(pair.a, "Atif", "atif@presight.ai")
-    _affiliate(pair.a, atif_a, "Data Scientist", "2026-02")
-    _affiliate(pair.a, atif_a, "Data Engineer", "2020-01", "2021-12")
-    atif_b = _person(pair.b, "Atif", "atif@presight.ai")
-    _affiliate(pair.b, atif_b, "Senior Manager - AI")
-    _affiliate(pair.b, atif_b, "Data Engineer", "2024-01", "2025-06")
+    amir_a = _person(pair.a, "Amir", "amir@example.com")
+    _affiliate(pair.a, amir_a, "Data Scientist", "2026-02")
+    _affiliate(pair.a, amir_a, "Data Engineer", "2020-01", "2021-12")
+    amir_b = _person(pair.b, "Amir", "amir@example.com")
+    _affiliate(pair.b, amir_b, "Senior Manager - AI")
+    _affiliate(pair.b, amir_b, "Data Engineer", "2024-01", "2025-06")
 
     _commit_all(pair.a, pair.merge(pair.b, pair.a).batch_id)
 
@@ -259,12 +259,12 @@ def test_a_different_role_or_a_separate_tenure_still_adds_an_affiliation(pair: P
 
 
 def test_a_forget_on_the_other_side_removes_the_linked_person_and_stays_forgotten(pair: Pair) -> None:
-    hiba_b = _person(pair.b, "Hiba")
-    _fact(pair.b, hiba_b, "GSOC developer")
+    hana_b = _person(pair.b, "Hana")
+    _fact(pair.b, hana_b, "Atlas developer")
     old_bundle = pair.bundle(pair.b)
     _commit_all(pair.a, pair.merge(pair.b, pair.a).batch_id)
 
-    pair.b.use_cases.forget.execute(hiba_b, "person")
+    pair.b.use_cases.forget.execute(hana_b, "person")
     result = pair.merge(pair.b, pair.a)
 
     assert result.applied["forgotten"] == 1 and _people(pair.a) == [] and _facts(pair.a) == []
@@ -277,7 +277,7 @@ def test_a_bootstrap_copy_links_by_shared_id_without_review(tmp_path: Path) -> N
     from people_context.cli import main
 
     a = build_runtime(tmp_path / "a.db")
-    _person(a, "Xing Lin")
+    _person(a, "Wen Li")
     a.close()
     assert main(["--db", str(tmp_path / "a.db"), "sync", "push", "--output", str(tmp_path / "out")]) == 0
     assert main(["--db", str(tmp_path / "c.db"), "sync", "pull", "--input", str(tmp_path / "out"), "--yes"]) == 0
@@ -291,11 +291,11 @@ def test_a_bootstrap_copy_links_by_shared_id_without_review(tmp_path: Path) -> N
 
 
 def test_inverse_relationships_converge_on_one_edge(pair: Pair) -> None:
-    lead_a, dev_a = _person(pair.a, "Ahmad", "ahmad@p.ai"), _person(pair.a, "Hiba", "hiba@p.ai")
+    lead_a, dev_a = _person(pair.a, "Arun", "arun@c.test"), _person(pair.a, "Hana", "hana@c.test")
     pair.a.use_cases.set_relationship.execute(
         SetRelationshipInput(subject_id=lead_a, object_id=dev_a, type="manager_of")
     )
-    lead_b, dev_b = _person(pair.b, "Ahmad", "ahmad@p.ai"), _person(pair.b, "Hiba", "hiba@p.ai")
+    lead_b, dev_b = _person(pair.b, "Arun", "arun@c.test"), _person(pair.b, "Hana", "hana@c.test")
     pair.b.use_cases.set_relationship.execute(
         SetRelationshipInput(subject_id=dev_b, object_id=lead_b, type="reports_to")
     )
@@ -317,22 +317,22 @@ def test_a_three_database_chain_names_the_true_origin(tmp_path: Path) -> None:
         ):
             runtime.conn.execute("UPDATE dataset_identity SET id = ?", (dataset,))
             runtime.conn.commit()
-        hiba = _person(b, "Hiba")
-        _fact(b, hiba, "GSOC developer")
+        hana = _person(b, "Hana")
+        _fact(b, hana, "Atlas developer")
         _commit_all(a, Pair(a, b).merge(b, a).batch_id)
         _commit_all(c, Pair(c, a).merge(a, c).batch_id)
 
         back = Pair(b, c).merge(c, b)
 
         assert back.batch_id is None
-        assert _people(b) == ["Hiba"] and _facts(b) == ["GSOC developer"]
+        assert _people(b) == ["Hana"] and _facts(b) == ["Atlas developer"]
     finally:
         for runtime in runtimes.values():
             runtime.close()
 
 
 def test_a_pending_local_merge_survives_a_replace_and_is_settled_once(pair: Pair) -> None:
-    first, second = _person(pair.b, "Yevheniia Kryklyvets"), _person(pair.b, "Yev K")
+    first, second = _person(pair.b, "Yara Novak"), _person(pair.b, "Yev K")
     _commit_all(pair.a, pair.merge(pair.b, pair.a).batch_id)
     pair.b.use_cases.merge_people.execute(first, second)
 
@@ -349,8 +349,8 @@ def test_a_pending_local_merge_survives_a_replace_and_is_settled_once(pair: Pair
 def test_a_partially_committed_merge_batch_survives_sync_push_and_pull(pair: Pair, tmp_path: Path) -> None:
     from people_context.cli import main
 
-    hiba = _person(pair.b, "Hiba")
-    _fact(pair.b, hiba, "GSOC developer")
+    hana = _person(pair.b, "Hana")
+    _fact(pair.b, hana, "Atlas developer")
     result = pair.merge(pair.b, pair.a)
     person = next(row for row in _rows(pair.a, result.batch_id) if row.candidate["type"] == "merge_person")
     pair.a.use_cases.commit_import.execute(result.batch_id, [person.id])
@@ -363,8 +363,8 @@ def test_a_partially_committed_merge_batch_survives_sync_push_and_pull(pair: Pai
 
 
 def test_forgetting_a_merged_person_erases_their_merge_review_rows(pair: Pair) -> None:
-    hiba = _person(pair.b, "Hiba")
-    _fact(pair.b, hiba, "GSOC developer")
+    hana = _person(pair.b, "Hana")
+    _fact(pair.b, hana, "Atlas developer")
     result = pair.merge(pair.b, pair.a)
     person = next(row for row in _rows(pair.a, result.batch_id) if row.candidate["type"] == "merge_person")
     pair.a.use_cases.commit_import.execute(result.batch_id, [person.id])
@@ -373,17 +373,17 @@ def test_forgetting_a_merged_person_erases_their_merge_review_rows(pair: Pair) -
     pair.a.use_cases.forget.execute(local, "person")
 
     remaining = pair.a.conn.execute("SELECT candidate_json FROM import_staging").fetchall()
-    assert not any("Hiba" in row[0] or "GSOC developer" in row[0] for row in remaining)
+    assert not any("Hana" in row[0] or "Atlas developer" in row[0] for row in remaining)
 
 
 def test_merged_trait_citations_are_journalled(pair: Pair) -> None:
-    hiba = _person(pair.b, "Hiba")
+    hana = _person(pair.b, "Hana")
     observation = pair.b.use_cases.record_observation.execute(
-        RecordObservationInput(person_id=hiba, text="Asked for a DB dump")
+        RecordObservationInput(person_id=hana, text="Asked for a DB dump")
     ).id
     pair.b.use_cases.record_trait.execute(
         RecordTraitInput(
-            person_id=hiba,
+            person_id=hana,
             category="preference",
             value="local development",
             evidence_note="asked for dumps",
@@ -402,18 +402,18 @@ def test_merged_trait_citations_are_journalled(pair: Pair) -> None:
 
 
 def test_a_remote_group_rename_and_membership_change_update_in_place(pair: Pair) -> None:
-    hiba = _person(pair.b, "Hiba")
-    group = pair.b.use_cases.create_group.execute(CreateGroupInput(name="GSOC Stream 2", kind="team"))
-    pair.b.use_cases.add_group_membership.execute(AddGroupMembershipInput(person_id=hiba, group_id=group.id))
+    hana = _person(pair.b, "Hana")
+    group = pair.b.use_cases.create_group.execute(CreateGroupInput(name="Atlas Stream 2", kind="team"))
+    pair.b.use_cases.add_group_membership.execute(AddGroupMembershipInput(person_id=hana, group_id=group.id))
     _commit_all(pair.a, pair.merge(pair.b, pair.a).batch_id)
 
-    pair.b.conn.execute("UPDATE identified_groups SET name = 'GSOC Stream Two' WHERE id = ?", (group.id,))
+    pair.b.conn.execute("UPDATE identified_groups SET name = 'Atlas Stream Two' WHERE id = ?", (group.id,))
     pair.b.conn.execute("UPDATE group_memberships SET role = 'leader'")
     pair.b.conn.commit()
     result = pair.merge(pair.b, pair.a)
 
     assert result.batch_id is None and result.applied["updated"] == 2
-    assert _rows_of(pair.a, "SELECT name FROM identified_groups") == ["GSOC Stream Two"]
+    assert _rows_of(pair.a, "SELECT name FROM identified_groups") == ["Atlas Stream Two"]
     assert _rows_of(pair.a, "SELECT role FROM group_memberships") == ["leader"]
 
 
@@ -422,11 +422,11 @@ def _rows_of(runtime: ApplicationRuntime, sql: str) -> list[str]:
 
 
 def test_forget_cleanup_does_not_hide_a_pending_merge_batch(pair: Pair) -> None:
-    hiba, xing = _person(pair.b, "Hiba"), _person(pair.b, "Xing Lin")
+    hana, wen = _person(pair.b, "Hana"), _person(pair.b, "Wen Li")
     first = pair.merge(pair.b, pair.a)
     rows = {row.candidate.get("name"): row for row in _rows(pair.a, first.batch_id)}
-    pair.a.use_cases.commit_import.execute(first.batch_id, [rows["Hiba"].id])
-    local_hiba = next(p.id for p in pair.a.repo.list_people() if p.canonical_name == "Hiba")
+    pair.a.use_cases.commit_import.execute(first.batch_id, [rows["Hana"].id])
+    local_hiba = next(p.id for p in pair.a.repo.list_people() if p.canonical_name == "Hana")
 
     pair.a.use_cases.forget.execute(local_hiba, "person")
     # Cleanup scrubbed the receipt's caller metadata, which the guard must not depend on.
@@ -435,11 +435,11 @@ def test_forget_cleanup_does_not_hide_a_pending_merge_batch(pair: Pair) -> None:
     with pytest.raises(ImportPipelineError) as caught:
         pair.merge(pair.b, pair.a)
     assert caught.value.code == "merge_batch_pending"
-    assert hiba and xing and rows["Xing Lin"].status == "pending"
+    assert hana and wen and rows["Wen Li"].status == "pending"
 
 
 def test_committing_a_person_another_batch_already_linked_reuses_them(pair: Pair) -> None:
-    _person(pair.b, "Hiba")
+    _person(pair.b, "Hana")
     first = pair.merge(pair.b, pair.a)
     second = pair.merge(pair.b, pair.a, replace=True)
     _commit_all(pair.a, second.batch_id)
@@ -449,4 +449,4 @@ def test_committing_a_person_another_batch_already_linked_reuses_them(pair: Pair
 
     pair.a.use_cases.commit_import.execute(first.batch_id, stale)
 
-    assert _people(pair.a) == ["Hiba"]
+    assert _people(pair.a) == ["Hana"]

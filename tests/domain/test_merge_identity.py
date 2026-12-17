@@ -24,31 +24,31 @@ def _tiers(incoming: Any, *local: Any, excluded: frozenset[str] = frozenset()) -
 
 
 def test_a_shared_email_with_compatible_names_is_strong() -> None:
-    assert _tiers(_row("F", "Xing Lin", "x@p.ai"), _row("L", "Lin Xing", "x@p.ai")) == [("L", IdentityTier.STRONG)]
+    assert _tiers(_row("F", "Wen Li", "w@c.test"), _row("L", "Li Wen", "w@c.test")) == [("L", IdentityTier.STRONG)]
 
 
 def test_a_shared_email_with_different_names_is_a_conflict() -> None:
-    assert _tiers(_row("F", "Xing Lin", "x@p.ai"), _row("L", "Hiba Saleh", "x@p.ai")) == [("L", IdentityTier.CONFLICT)]
+    assert _tiers(_row("F", "Wen Li", "w@c.test"), _row("L", "Hana Sato", "w@c.test")) == [("L", IdentityTier.CONFLICT)]
 
 
 def test_one_handle_on_two_local_people_flags_both() -> None:
-    incoming = _row("F", "Xing Lin", "x@p.ai")
-    assert _tiers(incoming, _row("L1", "Xing Lin", "x@p.ai"), _row("L2", "Xing", "x@p.ai")) == [
+    incoming = _row("F", "Wen Li", "w@c.test")
+    assert _tiers(incoming, _row("L1", "Wen Li", "w@c.test"), _row("L2", "Wen", "w@c.test")) == [
         ("L1", IdentityTier.CONFLICT),
         ("L2", IdentityTier.CONFLICT),
     ]
 
 
 def test_same_full_name_without_handles_is_medium() -> None:
-    assert _tiers(_row("F", "Xing Lin"), _row("L", "xing  lin")) == [("L", IdentityTier.MEDIUM)]
+    assert _tiers(_row("F", "Wen Li"), _row("L", "wen  li")) == [("L", IdentityTier.MEDIUM)]
 
 
 def test_same_name_with_different_handles_on_both_sides_is_not_medium() -> None:
-    assert _tiers(_row("F", "Xing Lin", "a@p.ai"), _row("L", "Xing Lin", "b@q.ai")) == [("L", IdentityTier.WEAK)]
+    assert _tiers(_row("F", "Wen Li", "a@c.test"), _row("L", "Wen Li", "b@o.test")) == [("L", IdentityTier.WEAK)]
 
 
 def test_two_local_people_with_the_incoming_name_are_both_conflicts() -> None:
-    assert _tiers(_row("F", "Hiba"), _row("L1", "Hiba"), _row("L2", "Hiba")) == [
+    assert _tiers(_row("F", "Hana"), _row("L1", "Hana"), _row("L2", "Hana")) == [
         ("L1", IdentityTier.CONFLICT),
         ("L2", IdentityTier.CONFLICT),
     ]
@@ -56,7 +56,7 @@ def test_two_local_people_with_the_incoming_name_are_both_conflicts() -> None:
 
 def test_first_name_only_overlap_is_weak() -> None:
     assert _tiers(_row("F", "Alexander Petrov"), _row("L", "Alex Morgan")) == [("L", IdentityTier.WEAK)]
-    assert _tiers(_row("F", "Xing Lin"), _row("L", "Hiba")) == []
+    assert _tiers(_row("F", "Wen Li"), _row("L", "Hana")) == []
 
 
 def test_two_selves_pair_strongly_and_self_never_ranks_above_weak_otherwise() -> None:
@@ -65,4 +65,4 @@ def test_two_selves_pair_strongly_and_self_never_ranks_above_weak_otherwise() ->
 
 
 def test_distinct_decisions_are_never_suggested_again() -> None:
-    assert _tiers(_row("F", "Hiba", "h@p.ai"), _row("L", "Hiba", "h@p.ai"), excluded=frozenset({"L"})) == []
+    assert _tiers(_row("F", "Hana", "h@c.test"), _row("L", "Hana", "h@c.test"), excluded=frozenset({"L"})) == []

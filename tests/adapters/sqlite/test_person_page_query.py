@@ -53,9 +53,9 @@ def people(runtime: ApplicationRuntime) -> dict[str, str]:
         "di": _person(runtime, "Di Lee", day=4),
     }
     cases = runtime.use_cases
-    cases.set_affiliation.execute(SetAffiliationInput(person_id=ids["ana"], org="Presight", role="engineer"))
-    cases.set_affiliation.execute(SetAffiliationInput(person_id=ids["bo"], org="Presight", role="engineer"))
-    cases.set_affiliation.execute(SetAffiliationInput(person_id=ids["cy"], org="Alhamitech", role="engineer"))
+    cases.set_affiliation.execute(SetAffiliationInput(person_id=ids["ana"], org="Globex", role="engineer"))
+    cases.set_affiliation.execute(SetAffiliationInput(person_id=ids["bo"], org="Globex", role="engineer"))
+    cases.set_affiliation.execute(SetAffiliationInput(person_id=ids["cy"], org="Fabrikam", role="engineer"))
     team = cases.create_group.execute(CreateGroupInput(name="MOFT", kind=GroupKind.TEAM))
     clinic = cases.create_group.execute(
         CreateGroupInput(name="Clinic", kind=GroupKind.TEAM, sensitivity=Sensitivity.SENSITIVE)
@@ -128,10 +128,10 @@ def test_a_cursor_is_refused_under_another_order_or_after_its_anchor_moved(
 def test_an_organization_filter_keeps_its_affiliated_people_and_combines_with_search(
     runtime: ApplicationRuntime, people: dict[str, str]
 ) -> None:
-    presight = _org(runtime, "Presight")
-    assert _names(runtime, organization_id=presight) == ["Ana Öberg", "Bo Chen"]
-    assert _names(runtime, organization_id=presight, query="bo") == ["Bo Chen"]
-    assert _names(runtime, organization_id=presight, sort="created") == ["Ana Öberg", "Bo Chen"]
+    globex = _org(runtime, "Globex")
+    assert _names(runtime, organization_id=globex) == ["Ana Öberg", "Bo Chen"]
+    assert _names(runtime, organization_id=globex, query="bo") == ["Bo Chen"]
+    assert _names(runtime, organization_id=globex, sort="created") == ["Ana Öberg", "Bo Chen"]
 
 
 def test_a_group_filter_counts_only_memberships_the_view_may_show(
@@ -150,7 +150,7 @@ def test_filter_options_list_only_what_has_a_visible_active_member(
     index = runtime.use_cases.list_person_index
     ordinary = index.filter_options(include_sensitive=False)
     elevated = index.filter_options(include_sensitive=True)
-    assert [option["name"] for option in ordinary["organizations"]] == ["Alhamitech", "Presight"]
+    assert [option["name"] for option in ordinary["organizations"]] == ["Fabrikam", "Globex"]
     assert [option["name"] for option in ordinary["groups"]] == ["MOFT"]
     assert [option["name"] for option in elevated["groups"]] == ["Clinic", "MOFT"]
 
@@ -161,15 +161,15 @@ def test_organization_names_list_each_person_s_current_organizations_once_in_nam
     # A second role at the same organization, and an ended one elsewhere, for Ana: only current
     # affiliations name an organization, so the ended one at Acme is left out.
     cases = runtime.use_cases
-    cases.set_affiliation.execute(SetAffiliationInput(person_id=people["ana"], org="presight", role="lead"))
+    cases.set_affiliation.execute(SetAffiliationInput(person_id=people["ana"], org="globex", role="lead"))
     cases.set_affiliation.execute(
         SetAffiliationInput(person_id=people["ana"], org="Acme", role="intern", valid_to=date(2020, 1, 1))
     )
     index = runtime.use_cases.list_person_index
     names = index.organization_names(index.page())
     assert names == {
-        people["ana"]: ["Presight"],
-        people["bo"]: ["Presight"],
-        people["cy"]: ["Alhamitech"],
+        people["ana"]: ["Globex"],
+        people["bo"]: ["Globex"],
+        people["cy"]: ["Fabrikam"],
     }
     assert runtime.repo.organization_names([], date(2026, 1, 1)) == {}
