@@ -5,6 +5,13 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.3](https://github.com/JinyangWang27/people-context/compare/v1.6.2...v1.6.3) (2026-12-22)
+
+
+### Documentation
+
+* describe the unclear MCP tool parameters ([#302](https://github.com/JinyangWang27/people-context/issues/302)) ([3211678](https://github.com/JinyangWang27/people-context/commit/32116783165a4babf55c8cde1a4017d193beb3ab))
+
 ## [1.6.2](https://github.com/JinyangWang27/people-context/compare/v1.6.1...v1.6.2) (2026-12-17)
 
 
