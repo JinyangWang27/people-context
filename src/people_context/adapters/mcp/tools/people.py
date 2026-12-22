@@ -8,10 +8,10 @@ client model gets an actionable payload instead of a protocol error.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Annotated, Any
 
 from mcp.types import ToolAnnotations
-from pydantic import ValidationError
+from pydantic import Field, ValidationError
 
 from people_context.adapters.mcp.security import SENSITIVE_CONTEXT_ENV, process_elevation_enabled
 from people_context.adapters.mcp.tools.references import resolve_reference
@@ -125,7 +125,9 @@ def register(mcp: MCPServer, deps: RuntimeUseCases) -> None:
     @flag_refusals
     async def semantic_search(
         query: str,
-        kinds: list[str] | None = None,
+        kinds: Annotated[
+            list[str] | None, Field(description="Any of `person`, `interaction`; omit to search both.")
+        ] = None,
         limit: int = 10,
     ) -> dict[str, Any]:
         """Search active people and safe interaction summaries by multilingual semantic similarity.
