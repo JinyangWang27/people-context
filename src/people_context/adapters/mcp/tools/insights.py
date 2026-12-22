@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Annotated, Any
 
 from mcp.types import ToolAnnotations
+from pydantic import Field
 
 from people_context.adapters.mcp.tools.references import resolve_reference
 from people_context.adapters.mcp.tools.tool_errors import flag_refusals
@@ -34,7 +35,13 @@ def register(mcp: MCPServer, deps: RuntimeUseCases) -> None:
     @mcp.tool(annotations=_READ_ONLY, structured_output=False)
     @flag_refusals
     async def get_stale_relationships(
-        category: str | None = None,
+        category: Annotated[
+            str | None,
+            Field(
+                description="Only people whose relationship to the user is in this category: `professional`, `family`, "
+                "`social`, `uncategorized`, or a custom one."
+            ),
+        ] = None,
         threshold_days: int = DEFAULT_THRESHOLD_DAYS,
         limit: int = DEFAULT_STALE_LIMIT,
     ) -> dict[str, Any]:

@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Annotated, Any
 
 from mcp.types import ToolAnnotations
+from pydantic import Field
 
 from people_context.adapters.mcp.tools.tool_errors import call_action, flag_refusals
 from people_context.app.people import AddAliasInput, EditPersonInput, RemoveAliasInput, UpdateAliasInput
@@ -31,6 +32,11 @@ if TYPE_CHECKING:
 _WRITE = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False)
 _REMOVE = ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=True)
 _CORRECT = ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=False)
+
+_FullDate = Annotated[str | None, Field(description="`YYYY-MM-DD`; a bare year or month is refused.")]
+_EventTime = Annotated[
+    str | None, Field(description="ISO 8601 date or date-time, preferably with a UTC offset; defaults to now.")
+]
 
 
 def register(mcp: MCPServer, deps: RuntimeUseCases) -> None:
@@ -151,12 +157,20 @@ def register(mcp: MCPServer, deps: RuntimeUseCases) -> None:
     @mcp.tool(annotations=_WRITE, structured_output=False)
     @flag_refusals
     async def set_relationship(
-        subject_id: str,
+        subject_id: Annotated[
+            str, Field(description="Person the type describes: with `manager_of`, the subject manages the object.")
+        ],
         object_id: str,
-        type: str,
+        type: Annotated[
+            str,
+            Field(
+                description="Free-form, e.g. `reports_to`, `mentor_of`, `parent_of`, `friend_of`. An inverse such as "
+                "`manager_of` is stored as `reports_to` with the two ids swapped."
+            ),
+        ],
         label: str | None = None,
-        valid_from: str | None = None,
-        valid_to: str | None = None,
+        valid_from: _FullDate = None,
+        valid_to: _FullDate = None,
         confidence: float | None = None,
     ) -> dict[str, Any]:
         """Create a directed relationship between two existing people."""
@@ -239,8 +253,8 @@ def register(mcp: MCPServer, deps: RuntimeUseCases) -> None:
         person_id: str,
         predicate: str,
         value: str,
-        valid_from: str | None = None,
-        valid_to: str | None = None,
+        valid_from: _FullDate = None,
+        valid_to: _FullDate = None,
         confidence: float | None = None,
         sensitivity: Sensitivity | None = None,
     ) -> dict[str, Any]:
@@ -268,7 +282,7 @@ def register(mcp: MCPServer, deps: RuntimeUseCases) -> None:
     async def record_observation(
         person_id: str,
         text: str,
-        observed_at: str | None = None,
+        observed_at: _EventTime = None,
         sensitivity: Sensitivity | None = None,
     ) -> dict[str, Any]:
         """Record a subjective observation, separate from disclosed context."""
@@ -319,7 +333,7 @@ def register(mcp: MCPServer, deps: RuntimeUseCases) -> None:
     async def record_interaction(
         summary: str,
         participant_ids: list[str],
-        occurred_at: str | None = None,
+        occurred_at: _EventTime = None,
         channel: str | None = None,
         sensitivity: Sensitivity | None = None,
     ) -> dict[str, Any]:
@@ -338,7 +352,23 @@ def register(mcp: MCPServer, deps: RuntimeUseCases) -> None:
 
     @mcp.tool(annotations=_WRITE, structured_output=False)
     @flag_refusals
-    async def correct_record(entity_type: str, entity_id: str, fields: dict[str, Any]) -> dict[str, Any]:
+    async def correct_record(
+        entity_type: Annotated[
+            str,
+            Field(
+                description="`fact`, `observation`, `trait`, `interaction`, `relationship`, `affiliation`, "
+                "`education`, `organization`, `reminder`, `group`, or `group_membership`."
+            ),
+        ],
+        entity_id: str,
+        fields: Annotated[
+            dict[str, Any],
+            Field(
+                description="Field names and new values. Allowed names depend on entity_type; a refusal lists them in "
+                "`allowed_fields`."
+            ),
+        ],
+    ) -> dict[str, Any]:
         """Correct whitelisted assertion fields in place with before/after audit."""
         return call_action(
             lambda: deps.correct_record.execute(

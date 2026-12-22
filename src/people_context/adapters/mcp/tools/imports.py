@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Annotated, Any
 
 from mcp.types import ToolAnnotations
+from pydantic import Field
 
 from people_context.adapters.importers.email import ImportExtractionError
 from people_context.adapters.mcp.tools.tool_errors import flag_refusals
@@ -134,7 +135,10 @@ def register(mcp: MCPServer, deps: RuntimeUseCases) -> None:
     async def amend_candidate(
         batch_id: str,
         candidate_id: str,
-        patch: dict[str, Any],
+        patch: Annotated[
+            dict[str, Any],
+            Field(description='Candidate field names and new values, e.g. `{"role": "Staff Engineer"}`.'),
+        ],
         expected_batch_digest: str | None = None,
     ) -> dict[str, Any]:
         """Correct one staged candidate before it is committed, returning the revised batch.

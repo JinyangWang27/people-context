@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Annotated, Any
 
 from mcp.types import ToolAnnotations
-from pydantic import ValidationError
+from pydantic import Field, ValidationError
 
 from people_context.adapters.mcp.tools.references import resolve_reference
 from people_context.adapters.mcp.tools.tool_errors import call_action, flag_refusals, validation_error_payload
@@ -28,8 +28,14 @@ def register(mcp: MCPServer, deps: RuntimeUseCases) -> None:
     @flag_refusals
     async def list_reminders(
         person_id: str | None = None,
-        due_before: str | None = None,
-        status: str | None = None,
+        due_before: Annotated[
+            str | None,
+            Field(
+                description="Inclusive ISO 8601 date or date-time; a bare date means 00:00 UTC that day. Undated "
+                "communication notes are still listed."
+            ),
+        ] = None,
+        status: Annotated[str | None, Field(description="`active` (default), `completed`, or `cancelled`.")] = None,
         person: str | None = None,
     ) -> dict[str, Any]:
         """List pull-based reminders, due-dated first and communication notes last.
@@ -60,8 +66,20 @@ def register(mcp: MCPServer, deps: RuntimeUseCases) -> None:
         person_id: str,
         text: str,
         kind: ReminderKind,
-        due_at: str | None = None,
-        recurrence: str | None = None,
+        due_at: Annotated[
+            str | None,
+            Field(
+                description="ISO 8601 date or date-time, preferably with a UTC offset. Required for `follow_up` and "
+                "`occasion`; refused for `communication_note`."
+            ),
+        ] = None,
+        recurrence: Annotated[
+            str | None,
+            Field(
+                description="`occasion` only. Free text, but calendar export repeats only `yearly`, `monthly`, "
+                "or `weekly`."
+            ),
+        ] = None,
     ) -> dict[str, Any]:
         """Create a reminder for an existing person.
 
