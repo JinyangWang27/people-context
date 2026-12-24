@@ -10,6 +10,8 @@ English | [简体中文](README.zh-CN.md)
 durable memory about the people in your life: who someone is, how you know them, what you last agreed, and how
 they like to be talked to. One SQLite file on your machine. No account, no cloud, no network calls.
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-jinyangwang27-people-context-cbcd924b/badge.svg)](https://www.tensorblock.co/mcp/servers/github-jinyangwang27-people-context-cbcd924b)
+
 [![CI](https://github.com/JinyangWang27/people-context/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/JinyangWang27/people-context/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/JinyangWang27/people-context/graph/badge.svg)](https://codecov.io/gh/JinyangWang27/people-context)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/JinyangWang27/people-context/badge)](https://scorecard.dev/viewer/?uri=github.com/JinyangWang27/people-context)
