@@ -1,5 +1,7 @@
 # people-context
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-jinyangwang27-people-context-cbcd924b/badge.svg)](https://www.tensorblock.co/mcp/servers/github-jinyangwang27-people-context-cbcd924b)
+
 [English](README.md) | 简体中文
 
 **你的 Agent 已经记得代码库，现在也能记得你身边的人。**
